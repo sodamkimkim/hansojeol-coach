@@ -71,7 +71,9 @@ const b = await chromium.launch();
 const ictx = await b.newContext({ ...devices['iPhone 13'] });
 const ip = await ictx.newPage();
 await ip.goto(URL0);
-await ip.waitForTimeout(1200);
+await ip.waitForFunction(() => navigator.serviceWorker?.controller && self.crossOriginIsolated, null, { timeout: 30000 });
+await ip.waitForLoadState('load');
+await ip.waitForTimeout(500);
 console.log('iphone bar:', await ip.isVisible('#installBar'), '| button:', await ip.isVisible('#installBtn'), '|', await ip.textContent('#installMsg'));
 await ip.screenshot({ path: `${outDir}/pwa-iphone.png` });
 await ip.click('#installClose');
@@ -92,6 +94,9 @@ for (const [name, [dev, userAgent]] of Object.entries(kinds)) {
   const c = await b.newContext({ ...dev, ...(userAgent ? { userAgent } : {}) });
   const pg = await c.newPage();
   await pg.goto(URL0);
+  // the first visit reloads once to turn on cross-origin isolation: look at the page after that
+  await pg.waitForFunction(() => navigator.serviceWorker?.controller && self.crossOriginIsolated, null, { timeout: 30000 });
+  await pg.waitForLoadState('load');
   await pg.waitForSelector('#installOpen', { state: 'visible', timeout: 15000 });
   await pg.waitForTimeout(500);
   const link = await pg.isVisible('#installLink') ? `${await pg.textContent('#installLink')} → ${(await pg.getAttribute('#installLink', 'href')).slice(0, 90)}` : '-';
