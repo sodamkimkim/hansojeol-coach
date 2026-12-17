@@ -4,16 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>한소절 코치</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e5432a">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="한소절 코치">
 <meta name="claude:search" content="원곡 MP3를 올리면 목소리를 분리해 기준 음정과 소절을 만들고, 무반주로 부른 노래를 소절마다 음정·리듬·박자·호흡·공명으로 채점해 주는 노래 연습 도구. 원곡 없이 마이크만으로 부르는 무반주 연습(반음 칸 음정, 흔들림, 메트로놈 박자, 끝음 처짐), 앱이 정답 음을 들려주는 발성 연습(음계 따라 부르기, 스타카토, 롱톤, 사이렌 음역 재기)도 있다. 노래방 채점기, 보컬 트레이너, 발성 연습, 음정 연습 앱과 비슷하다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
 <script>
-// Multi-threaded separation needs cross-origin isolation; coi-sw.js adds the headers, then one reload.
-if (!self.crossOriginIsolated && 'serviceWorker' in navigator && self.isSecureContext) {
+// coi-sw.js adds the cross-origin isolation headers multi-threaded separation needs (then one reload),
+// and keeps the app usable offline once installed.
+if ('serviceWorker' in navigator && self.isSecureContext) {
   navigator.serviceWorker.register('coi-sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+    if (self.crossOriginIsolated) return;
     let tried = null; try { tried = sessionStorage.getItem('coi-reload'); sessionStorage.setItem('coi-reload', '1'); } catch (e) { tried = '1'; }
-    if (!self.crossOriginIsolated && !tried) location.reload();
+    if (!tried) location.reload();
   }).catch(() => {});
 }
 </script>
@@ -161,6 +171,8 @@ input[type=number]{width:5.5em}
 .prompter .ptap{margin:6px 10px 2px;font-size:13px}.prompter.live .ptap{display:none}
 .prompter .pempty{margin:4px 10px}
 @media(prefers-reduced-motion:reduce){.prompter li button{transition:none}}
+.installbar{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin-top:16px;padding:12px 14px;border-radius:18px;background:var(--soft)}
+.installbar img{border-radius:10px;flex:none}.installbar #installMsg{flex:1 1 220px;font-size:15px}.installbar .acts{display:flex;gap:8px;margin-left:auto}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -183,6 +195,11 @@ input[type=number]{width:5.5em}
 </header>
 
 <main class="wrap">
+<div class="installbar" id="installBar" role="region" aria-label="앱 설치 안내" hidden>
+  <img src="icons/icon-192.png" alt="" width="40" height="40">
+  <span id="installMsg"></span>
+  <span class="acts"><button class="primary" id="installBtn" hidden>앱으로 설치</button><button id="installClose">닫기</button></span>
+</div>
 <div id="mode-song" role="tabpanel" aria-labelledby="tab-song">
   <section id="songSec">
     <h2>곡</h2>

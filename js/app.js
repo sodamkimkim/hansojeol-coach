@@ -3,6 +3,7 @@ import { FRAME_SEC, noteName, resample } from './dsp.js';
 import { $, esc, mmss, ICON, toast, call, setProgress, audioCtx, stopPlay, playPCM, playTone, decodeFile, fileToMono, openMic, closeMic, capture, meterWidth, themeColors, bar } from './common.js';
 import { initPractice, leavePractice } from './practice.js';
 import { Prompter, bindLyricsSearch, songQuery, splitSongName } from './lyrics.js';
+import { initInstall } from './install.js';
 
 {
 const MODEL_URL = new URL('../models/UVR_MDXNET_KARA.onnx', import.meta.url).href;
@@ -456,6 +457,7 @@ $('tabs').addEventListener('keydown', (e) => {
 window.addEventListener('hashchange', () => { const m = location.hash.slice(1); if (MODES.includes(m)) setMode(m); });
 
 // ---------------------------------------------------------------- boot
+initInstall();
 (async () => {
   let mode = location.hash.slice(1);
   if (!MODES.includes(mode)) { try { mode = localStorage.getItem('hc-mode') || 'song'; } catch (e) { mode = 'song'; } }
