@@ -143,6 +143,21 @@ input[type=number]{width:5.5em}
 .rounds{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px}
 .rd{background:var(--soft);border-radius:10px;padding:4px 10px;font-size:14px}
 .rh{margin-top:22px}.rh .meta{font-family:"IBM Plex Sans KR",sans-serif;font-size:15px;margin-left:6px}
+.lyrsrc{margin-top:14px}.lyrsrc>.row select{flex:1 1 200px}
+#fLyrEditor{margin-top:10px}
+.prompter{margin-top:14px;border:1px solid var(--line);border-radius:20px;padding:8px;max-height:min(42vh,300px);overflow-y:auto;overscroll-behavior:contain;position:relative}
+.prompter.live{max-height:min(54vh,420px);border:2px solid var(--coral2)}
+.prompter .ptitle{margin:4px 10px 4px;font-size:13px;color:var(--mute);font-weight:600}
+.prompter ol{list-style:none;margin:0;padding:0}
+.prompter li button{display:block;width:100%;text-align:left;background:none;border-radius:12px;padding:5px 10px;min-height:0;font-size:17px;font-weight:400;line-height:1.45;color:var(--mute);transition:font-size .15s}
+.prompter li button.next{color:var(--ink)}
+.prompter li button.cur{color:var(--ink);background:var(--soft);font-weight:700;font-size:21px}
+.prompter.live ol{padding-bottom:min(30vh,240px)}.prompter.live li button{font-size:19px}.prompter.live li button.cur{font-size:25px;background:color-mix(in srgb,var(--coral) 12%,transparent)}
+.prompter li button.past{opacity:.45}
+.prompter li button.dim{font-style:italic}
+.prompter .ptap{margin:6px 10px 2px;font-size:13px}.prompter.live .ptap{display:none}
+.prompter .pempty{margin:4px 10px}
+@media(prefers-reduced-motion:reduce){.prompter li button{transition:none}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -210,6 +225,7 @@ input[type=number]{width:5.5em}
         <p class="warn" id="micNote" hidden>이 화면에서는 브라우저가 마이크를 막고 있어요. 휴대폰 녹음 앱으로 고른 구간을 부른 다음 <b>녹음 파일 올리기</b>로 올려 주세요.</p>
       </div>
     </div>
+    <div class="prompter" id="sPrompt" role="region" aria-label="부를 구간 가사" hidden></div>
 
     <div id="result" hidden>
       <h2 style="margin-top:22px">결과</h2>
@@ -236,6 +252,14 @@ input[type=number]{width:5.5em}
   <section>
     <h2>무반주 연습</h2>
     <p class="howto">아무 노래나 반주 없이 불러 보세요. 원곡 없이 내 목소리만 듣고 소절마다 음정·안정감·호흡·공명을 짚어 줘요. 메트로놈을 켜고 부르면 박자도 봐요.</p>
+    <div class="lyrsrc">
+      <div class="row"><label for="fSong" class="meta">가사</label><select id="fSong"></select><button id="fLyrEdit" type="button">가사 넣기</button></div>
+      <div id="fLyrEditor" class="ctl" hidden>
+        <input type="text" id="fLyrTitle" placeholder="노래 제목" aria-label="노래 제목">
+        <textarea id="fLyrics" rows="8" aria-label="가사" placeholder="가사를 줄 단위로 붙여넣으세요. 한 줄이 숨 한 번에 부르는 만큼이면 잘 따라가요. 예) 유튜브뮤직 PC 웹의 가사 탭에서 복사"></textarea>
+        <div class="row"><button id="fLyrDone" class="primary" type="button">다 넣었어요</button><button id="fLyrDel" type="button">이 가사 삭제</button></div>
+      </div>
+    </div>
     <div class="practice">
       <button class="recbtn" id="fRec" aria-label="녹음 시작"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z"/></svg><span id="fRecLabel">녹음</span></button>
       <div class="ctl">
@@ -250,6 +274,7 @@ input[type=number]{width:5.5em}
         <p class="warn micblock" hidden></p>
       </div>
     </div>
+    <div class="prompter" id="fPrompt" role="region" aria-label="가사" hidden></div>
     <div id="fRes" hidden></div>
   </section>
 </div>
@@ -293,6 +318,6 @@ input[type=number]{width:5.5em}
 </main>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="js/app.js"></script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#keyFree,#lyrics,#metroOn,#bpm,#clickSound,#patSel,#startNote,#patBpm,#ladder,#longTarget').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#keyFree,#lyrics,#fLyrTitle,#fLyrics,#metroOn,#bpm,#clickSound,#patSel,#startNote,#patBpm,#ladder,#longTarget').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

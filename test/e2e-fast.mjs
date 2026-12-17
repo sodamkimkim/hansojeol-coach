@@ -27,6 +27,7 @@ if (lyricsFile) {
   await page.waitForTimeout(300);
 }
 await page.screenshot({ path: `${outDir}/m-song.png` });
+console.log('lyrics box:', await page.$eval('#sPrompt', (el) => (el.hidden ? 'hidden' : el.innerText.replace(/\s+/g, ' '))));
 await page.selectOption('#from', from);
 await page.selectOption('#to', to);
 await page.dispatchEvent('#to', 'change');

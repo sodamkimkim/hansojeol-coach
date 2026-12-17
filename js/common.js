@@ -127,7 +127,7 @@ export async function openMic() {
   return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
 }
 export function closeMic(stream) { try { stream?.getTracks().forEach((t) => t.stop()); } catch (e) { /* ignore */ } }
-// Records from an open stream. onLevel(dB) per buffer; autoStop: stop after the voice has come and gone.
+// Records from an open stream. onLevel(dB, seconds recorded) per buffer; autoStop: stop after the voice has come and gone.
 export function capture(stream, { onLevel, autoStop, onAutoStop, maxSec = 600 } = {}) {
   const c = audioCtx();
   const src = c.createMediaStreamSource(stream);
@@ -141,8 +141,8 @@ export function capture(stream, { onLevel, autoStop, onAutoStop, maxSec = 600 } 
     chunks.push(new Float32Array(d)); n += d.length;
     let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] * d[i];
     const db = 10 * Math.log10(s / (d.length / 4) + 1e-10);
-    onLevel?.(db);
     const sec = n / c.sampleRate;
+    onLevel?.(db, sec);
     if (autoStop) {
       // running floor and peak: works even when the singing starts with the recording
       noise = noise == null ? db : Math.min(noise, db);

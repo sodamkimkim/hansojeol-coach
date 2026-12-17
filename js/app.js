@@ -2,10 +2,12 @@ import { CATS, distributeLyrics } from './analysis.js';
 import { FRAME_SEC, noteName, resample } from './dsp.js';
 import { $, esc, mmss, ICON, toast, call, setProgress, audioCtx, stopPlay, playPCM, playTone, decodeFile, fileToMono, openMic, closeMic, capture, meterWidth, themeColors, bar } from './common.js';
 import { initPractice, leavePractice } from './practice.js';
+import { Prompter } from './lyrics.js';
 
 {
 const MODEL_URL = new URL('../models/UVR_MDXNET_KARA.onnx', import.meta.url).href;
 const st = { songs: [], song: null, vocal: null, result: null, rec: null, busy: false, memOnly: false };
+const sp = new Prompter($('sPrompt'), { tapHint: '부르는 동안 숨 쉬는 틈마다 다음 줄로 넘어가요. 어긋나면 줄을 눌러 맞추면 돼요.' });
 
 // ---------------------------------------------------------------- storage (IndexedDB, falls back to memory)
 let dbp = null;
@@ -138,6 +140,25 @@ function openSong(song) {
   renderSelects();
   renderPhrases();
   renderSongs();
+  refreshPrompt();
+}
+// lyrics of the chosen range, shown big while singing
+function refreshPrompt() {
+  const song = st.song;
+  if (!song || st.rec) return;
+  const P = song.ref.phrases, N = song.ref.notes;
+  const [a, b] = getRange();
+  const has = P.some((p) => p.lyric && p.lyric.trim());
+  sp.empty = has ? null : song.lyrics && song.lyrics.trim()
+    ? '붙여넣은 가사를 아래 “소절에 맞추기”로 소절에 붙이면, 부를 때 여기에 가사가 나와요.'
+    : '아래 “가사 붙여넣기”에 가사를 넣으면, 부를 때 여기에 가사가 크게 나와요.';
+  if (!has) { sp.set([]); return; }
+  const ps = P.slice(a, b + 1);
+  sp.home = 0;
+  sp.set(ps.map((p, k) => (p.lyric && p.lyric.trim() ? { text: p.lyric.trim() } : { text: `♪ ${a + k + 1}번 소절`, dim: true })), {
+    expect: ps.map((p) => p.notes.reduce((s, ni) => s + (N[ni].e - N[ni].s), 0) * FRAME_SEC),
+    title: a === b ? `${a + 1}번 소절` : `${a + 1}~${b + 1}번 소절`,
+  });
 }
 function renderSelects() {
   const P = st.song.ref.phrases;
@@ -155,6 +176,7 @@ function setRange(a, b) {
   st.song.range = [a, b];
   $('from').value = String(a); $('to').value = String(b);
   markSelected();
+  refreshPrompt();
   saveSong(st.song);
 }
 for (const id of ['from', 'to']) $(id).addEventListener('change', () => { const [a, b] = getRange(); setRange(a, b); });
@@ -190,10 +212,11 @@ $('phraseList').addEventListener('input', (e) => {
   const i = Number(e.target.closest('.ph').dataset.i);
   st.song.ref.phrases[i].lyric = e.target.value;
   saveSong(st.song);
+  refreshPrompt();
 });
 $('phraseList').addEventListener('change', (e) => { if (e.target.classList.contains('lyr')) renderSelects(); });
 $('title').addEventListener('input', () => { if (!st.song) return; st.song.title = $('title').value || '제목 없음'; saveSong(st.song); renderSongs(); });
-$('lyrics').addEventListener('input', () => { if (!st.song) return; st.song.lyrics = $('lyrics').value; saveSong(st.song); });
+$('lyrics').addEventListener('input', () => { if (!st.song) return; st.song.lyrics = $('lyrics').value; saveSong(st.song); refreshPrompt(); });
 $('fitLyrics').addEventListener('click', () => {
   if (!st.song) return;
   const text = $('lyrics').value.trim();
@@ -202,7 +225,7 @@ $('fitLyrics').addEventListener('click', () => {
   st.song.ref.phrases.forEach((p, i) => { p.lyric = out[i]; });
   st.song.lyrics = text;
   saveSong(st.song, true);
-  renderSelects(); renderPhrases();
+  renderSelects(); renderPhrases(); refreshPrompt();
   if (st.result) renderResult();
   toast('가사를 소절에 맞췄어요. 어긋난 줄은 소절 목록에서 고쳐 주세요.');
 });
@@ -242,7 +265,8 @@ async function startRec(rowBtn) {
     $('micNote').scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
-  const cap = capture(stream, { onLevel: (db) => { $('meter').style.width = meterWidth(db); }, onAutoStop: () => stopRec() });
+  if (sp.size) { sp.start(); if (!rowBtn) sp.el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  const cap = capture(stream, { onLevel: (db, sec) => { $('meter').style.width = meterWidth(db); sp.feed(db, sec); }, onAutoStop: () => stopRec() });
   const range = getRange();
   st.rec = { stream, cap, t0: performance.now(), range, rowBtn };
   $('recBtn').classList.add('on'); $('recLabel').textContent = '멈추기';
@@ -256,6 +280,8 @@ function stopRec(discard) {
   st.rec = null;
   clearInterval(r.timer);
   const { x, sr } = r.cap.stop();
+  sp.stop();
+  refreshPrompt();
   closeMic(r.stream);
   $('recBtn').classList.remove('on'); $('recLabel').textContent = '녹음';
   $('recBtn').setAttribute('aria-label', '녹음 시작');

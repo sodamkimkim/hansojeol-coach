@@ -1,5 +1,7 @@
 // "무반주 연습" (free a cappella singing) and "발성·샘플 연습" (the app plays the answer) tabs.
 import { FRAME_SEC, noteName } from './dsp.js';
+import { lyricLines, distributeLyrics, syllables } from './analysis.js';
+import { Prompter, linesForSpans } from './lyrics.js';
 import {
   $, esc, ICON, toast, hideToast, call, audioCtx, stopPlay, playPCM, playTone, playNotes, playGlide,
   fileToMono, openMic, closeMic, capture, meterWidth, metronome, themeColors, drawPitch, bar, fmtScore, mmss,
@@ -21,7 +23,7 @@ const DRILLS = {
 };
 const MICBLOCK = '마이크를 쓸 수 없어요. 카카오톡 같은 앱 안에서 열었다면 크롬이나 사파리로 열어 주세요. 휴대폰 녹음 앱으로 녹음한 파일을 올려도 돼요.';
 
-const P = { mode: null, drill: 'scale', run: null, res: { free: null, drill: null }, rounds: [], ready: false, cfg: {} };
+const P = { mode: null, drill: 'scale', run: null, res: { free: null, drill: null }, rounds: [], ready: false, cfg: {}, lyr: { cur: '', list: [] }, fp: null };
 
 // ---------------------------------------------------------------- settings
 function loadCfg() {
@@ -39,6 +41,113 @@ function noteOptions(lo, hi, sel, extra) {
   let h = extra ? `<option value="">${extra}</option>` : '';
   for (let m = lo; m <= hi; m++) h += `<option value="${m}"${m === sel ? ' selected' : ''}>${noteName(m)}</option>`;
   return h;
+}
+
+// ---------------------------------------------------------------- lyrics (무반주 연습)
+function loadLyr() {
+  try { P.lyr = JSON.parse(localStorage.getItem('hc-lyrics') || 'null'); } catch (e) { P.lyr = null; }
+  if (!P.lyr || !Array.isArray(P.lyr.list)) P.lyr = { cur: '', list: [] };
+}
+let lyrTimer = 0;
+function saveLyr() {
+  clearTimeout(lyrTimer);
+  lyrTimer = setTimeout(() => { try { localStorage.setItem('hc-lyrics', JSON.stringify(P.lyr)); } catch (e) { /* private mode */ } }, 300);
+}
+const curLyr = () => P.lyr.list.find((l) => l.id === P.lyr.cur) || null;
+function renderLyrSel() {
+  const c = curLyr();
+  $('fSong').innerHTML = `<option value="">가사 없이 부르기</option>${P.lyr.list.map((l) => `<option value="${esc(l.id)}">${esc(l.title.trim() || firstLine(l.text) || '제목 없음')}</option>`).join('')}<option value="+">＋ 새 노래 가사 넣기</option>`;
+  $('fSong').value = c ? c.id : '';
+  $('fLyrEdit').textContent = c ? '가사 고치기' : '가사 넣기';
+}
+const firstLine = (t) => { const l = lyricLines(t)[0] || ''; return l.length > 16 ? l.slice(0, 16) + '…' : l; };
+function refreshPrompt() {
+  const c = curLyr();
+  const lines = c ? lyricLines(c.text) : [];
+  P.fp.set(lines.map((text) => ({ text })), { title: c ? c.title.trim() : '' });
+}
+function pickLyr(id) {
+  if (P.run) { toast('지금 녹음을 먼저 멈춰 주세요.'); renderLyrSel(); return; }
+  if (id === '+') {
+    const l = { id: Date.now().toString(36), title: '', text: '' };
+    P.lyr.list.unshift(l);
+    id = l.id;
+  }
+  P.lyr.cur = id;
+  P.fp.home = 0;
+  saveLyr(); renderLyrSel(); refreshPrompt();
+  const c = curLyr();
+  if (c && !c.text.trim()) openLyrEditor(true);
+  else if (!c) $('fLyrEditor').hidden = true;
+  else if (!$('fLyrEditor').hidden) openLyrEditor(false);
+}
+function openLyrEditor(focus) {
+  const c = curLyr();
+  if (!c) return;
+  $('fLyrTitle').value = c.title; $('fLyrics').value = c.text;
+  $('fLyrEditor').hidden = false;
+  if (focus) (c.title ? $('fLyrics') : $('fLyrTitle')).focus();
+}
+function closeLyrEditor() {
+  const c = curLyr();
+  $('fLyrEditor').hidden = true;
+  if (c && !c.title.trim() && !c.text.trim()) { P.lyr.list = P.lyr.list.filter((l) => l !== c); P.lyr.cur = ''; saveLyr(); }
+  renderLyrSel(); refreshPrompt();
+}
+function setupLyrics() {
+  loadLyr();
+  P.fp = new Prompter($('fPrompt'), { tapHint: '줄을 누르면 거기서부터 불러요. 부르는 동안에는 숨 쉬는 틈마다 다음 줄로 넘어가고, 어긋나면 줄을 눌러 맞추면 돼요.' });
+  renderLyrSel(); refreshPrompt();
+  $('fSong').addEventListener('change', () => pickLyr($('fSong').value));
+  $('fLyrEdit').addEventListener('click', () => {
+    if (!curLyr()) { pickLyr('+'); return; }
+    if ($('fLyrEditor').hidden) openLyrEditor(true); else closeLyrEditor();
+  });
+  $('fLyrDone').addEventListener('click', () => { closeLyrEditor(); if (!$('fPrompt').hidden) $('fPrompt').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+  for (const id of ['fLyrTitle', 'fLyrics']) $(id).addEventListener('input', () => {
+    const c = curLyr();
+    if (!c) return;
+    c.title = $('fLyrTitle').value; c.text = $('fLyrics').value;
+    saveLyr();
+    if (id === 'fLyrTitle') { const o = $('fSong').selectedOptions[0]; if (o) o.textContent = c.title.trim() || firstLine(c.text) || '제목 없음'; }
+    refreshPrompt();
+  });
+  let delArmed = 0;
+  $('fLyrDel').addEventListener('click', () => {
+    if (Date.now() - delArmed > 3000) {
+      delArmed = Date.now(); $('fLyrDel').textContent = '한 번 더 누르면 삭제';
+      setTimeout(() => { $('fLyrDel').textContent = '이 가사 삭제'; }, 3000);
+      return;
+    }
+    delArmed = 0; $('fLyrDel').textContent = '이 가사 삭제';
+    P.lyr.list = P.lyr.list.filter((l) => l.id !== P.lyr.cur);
+    P.lyr.cur = '';
+    saveLyr();
+    $('fLyrEditor').hidden = true;
+    renderLyrSel(); refreshPrompt();
+  });
+}
+// The lyric for each result card: from which line was on screen at the time, or (no line changes, or an
+// uploaded file) by matching syllable counts to the sung note counts from the chosen first line on.
+function cardLyrics(res) {
+  const L = res.meta?.lyr;
+  if (!L || res.kind !== 'free' || !L.lines.length) return null;
+  const cards = res.rep.cards;
+  const moved = L.log && L.log.some((g) => g.i !== L.log[0].i);
+  if (L.log && (moved || cards.length <= 1)) {
+    const spans = cards.map((c) => [c.play[0] * FRAME_SEC, c.play[1] * FRAME_SEC]);
+    return linesForSpans(L.log, L.end, spans).map((ii) => ii.map((i) => L.lines[i]).join(' / '));
+  }
+  const notes = cards.reduce((s, c) => s + (c.nNotes || 1), 0);
+  const lines = [];
+  let syl = 0;
+  for (const l of L.lines.slice(L.start)) { if (syl >= 1.3 * notes && lines.length >= cards.length) break; lines.push(l); syl += Math.max(1, syllables(l).length); }
+  return distributeLyrics(lines, cards.map((c) => ({ notes: new Array(c.nNotes || 1) })));
+}
+function lyrMeta(shown) {
+  if (!P.fp.size) return null;
+  const c = curLyr();
+  return { lines: lyricLines(c ? c.text : ''), start: P.fp.home, log: shown ? shown.log : null, end: shown ? shown.end : 0 };
 }
 
 // ---------------------------------------------------------------- setup
@@ -88,6 +197,7 @@ function setup() {
   let rz = 0;
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (P.mode) drawAll(P.mode); }, 150); });
   setDrill(c.drill && DRILLS[c.drill] ? c.drill : 'scale', true);
+  setupLyrics();
   P.ready = true;
 }
 
@@ -158,7 +268,7 @@ function record(run, opts = {}) {
     const t0 = performance.now();
     let done = false;
     const cap = capture(run.stream, {
-      onLevel: (db) => { $(I.meter).style.width = meterWidth(db); },
+      onLevel: (db, sec) => { $(I.meter).style.width = meterWidth(db); opts.onLevel?.(db, sec); },
       autoStop: opts.autoStop, maxSec: opts.maxSec || 600, onAutoStop: () => finish(false),
     });
     const timer = setInterval(() => { $(I.time).textContent = mmss((performance.now() - t0) / 1000); }, 250);
@@ -210,6 +320,7 @@ async function startRun(mode) {
   } finally {
     run.finish?.(true);
     run.metro?.stop();
+    if (mode === 'free') { P.fp.stop(); refreshPrompt(); }
     closeMic(stream);
     try { lock?.release(); } catch (e) { /* ignore */ }
     if (P.run === run) P.run = null;
@@ -221,11 +332,14 @@ async function runFree(run) {
   const metroOn = $('metroOn').checked, bpm = clampBpm($('bpm').value);
   if (metroOn) run.metro = metronome(bpm, { sound: $('clickSound').checked, onBeat: (acc) => flash('fBeat', acc) });
   setPhase('free', 'sing', metroOn ? `BPM ${bpm}에 맞춰 부르세요. 다 부르면 멈추기를 누르세요.` : '부르세요. 다 부르면 멈추기를 누르세요.');
-  const rec = await record(run, {});
+  const lp = P.fp.size ? P.fp : null;
+  if (lp) { lp.start(); lp.el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  const rec = await record(run, { onLevel: lp ? (db, sec) => lp.feed(db, sec) : null });
+  const shown = lp ? lp.stop() : null;
   run.metro?.stop(); run.metro = null;
   if (!rec || run.cancelled) return;
   if (rec.x.length < rec.sr * 2) { toast('2초 넘게 불러 주세요.'); return; }
-  await analyze('free', rec, 'free', { bpm: metroOn ? bpm : null }, { bpm: metroOn ? bpm : null });
+  await analyze('free', rec, 'free', { bpm: metroOn ? bpm : null }, { bpm: metroOn ? bpm : null, lyr: lyrMeta(shown) });
 }
 
 async function runDrill(run) {
@@ -312,7 +426,7 @@ async function fromFile(mode, e) {
   toast('분석 중이에요…', 20000);
   if (mode === 'free') {
     const bpm = $('metroOn').checked ? clampBpm($('bpm').value) : null;
-    await analyze('free', rec, 'free', { bpm }, { bpm });
+    await analyze('free', rec, 'free', { bpm }, { bpm, lyr: lyrMeta(null) });
   } else {
     const d = P.drill;
     if (d === 'scale' || d === 'stacc') { const cfg = patternCfg(); await analyze('drill', rec, 'pattern', { notes: cfg.notes, bpm: cfg.bpm, staccato: cfg.staccato }, { ...cfg, drill: d }); }
@@ -340,6 +454,7 @@ function render(mode, scroll) {
   const res = P.res[mode], box = $(mode === 'free' ? 'fRes' : 'dRes');
   if (!res) { box.hidden = true; box.innerHTML = ''; return; }
   const rep = res.rep;
+  const lyr = cardLyrics(res);
   box.hidden = false;
   box.innerHTML = `<h2 class="rh">결과${res.meta?.name ? ` <span class="meta">${esc(res.meta.name)} · ${esc(noteName(res.meta.start))}부터</span>` : ''}</h2>
     <div class="sum"><div class="big"><span>${fmtScore(rep.total)}</span><small>점</small></div>
@@ -347,7 +462,7 @@ function render(mode, scroll) {
     <ul class="lines">${rep.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
     <p class="hint">${esc(rep.hint)}</p>
     ${rep.cards.map((c, i) => `<article class="card" data-i="${i}">
-      <header><span class="t">${esc(c.title)}</span><span class="lyric">${esc(c.sub)}</span><span class="score">${fmtScore(c.score)}</span></header>
+      <header><span class="t">${esc(c.title)}</span><span class="lyric">${esc(lyr?.[i] || c.sub)}</span><span class="score">${fmtScore(c.score)}</span></header>
       <canvas aria-label="${esc(c.title)} 음정 그래프"></canvas>
       ${c.chips ? `<div class="notechips">${c.chips.map((x) => `<span class="nc ${x.cls}">${esc(x.text)}</span>`).join('')}</div>` : ''}
       <div class="mini" style="grid-template-columns:repeat(${c.mini.length},minmax(0,1fr))">${c.mini.map((m) => `<div>${esc(m.label)}<b class="${m.score != null && m.score < 60 ? 'low' : ''}">${fmtScore(m.score)}</b>${bar(m.score)}</div>`).join('')}</div>

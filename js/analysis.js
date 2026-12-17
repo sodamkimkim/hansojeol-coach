@@ -494,9 +494,14 @@ export function syllables(text) {
   return out.filter((s) => s !== '' || true);
 }
 
+// Pasted lyrics as singable lines: blank lines and section marks like [후렴] or (Chorus) dropped.
+export function lyricLines(text) {
+  return (text || '').split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !/^\[.*\]$/.test(s) && !/^\(.*\)$/.test(s));
+}
+
 // Distribute pasted lyric lines over phrases by matching syllable counts to note counts.
 export function distributeLyrics(text, phrases) {
-  const lines = text.split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !/^\[.*\]$/.test(s) && !/^\(.*\)$/.test(s));
+  const lines = Array.isArray(text) ? text : lyricLines(text);
   const K = lines.length, P = phrases.length;
   if (!K || !P) return phrases.map(() => '');
   const sy = lines.map((l) => Math.max(1, syllables(l).length));

@@ -271,7 +271,7 @@ export function analyzeFree(x, opts = {}) {
       },
       mini: Object.keys(FREE_W).map((k) => cat(k, FREE_L[k], sc2[k])),
       fb: Object.keys(FREE_W).map((k) => ({ label: FREE_L[k], text: fb[k].join(' ') })),
-      play: [p.s, p.e],
+      play: [p.s, p.e], nNotes: pn.length,
     });
   });
 
