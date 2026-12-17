@@ -21,6 +21,10 @@ console.log('manifest url:', man.url.replace(URL0, ''), '| parse errors:', man.e
 const inst = await cdp.send('Page.getInstallabilityErrors');
 console.log('installability errors:', inst.installabilityErrors.length ? JSON.stringify(inst.installabilityErrors) : 'none');
 
+// a phone gets the steps right away (Chrome may hold back its own offer until the page has been used a while)
+await page.waitForLoadState('load');
+await page.waitForSelector('#installOpen', { state: 'visible', timeout: 15000 });
+console.log('android at load: bar', await page.isVisible('#installBar'), '| button:', await page.isVisible('#installBtn'), '|', await page.textContent('#installMsg'));
 // the install bar, as Chrome would trigger it
 await page.evaluate(() => {
   const e = new Event('beforeinstallprompt', { cancelable: true });
@@ -73,5 +77,28 @@ await ip.screenshot({ path: `${outDir}/pwa-iphone.png` });
 await ip.click('#installClose');
 await ip.reload(); await ip.waitForTimeout(800);
 console.log('iphone bar after 닫기 + reload:', await ip.isVisible('#installBar'));
+await ip.click('#installOpen');
+console.log('iphone 앱 설치 button brings it back:', await ip.isVisible('#installBar'));
+await ictx.close();
+
+// the steps and the way out of in-app browsers, per browser
+const kinds = {
+  'kakao android': [devices['Pixel 7'], 'Mozilla/5.0 (Linux; Android 14; SM-S918N Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36;KAKAOTALK 2410430'],
+  'kakao iphone': [devices['iPhone 13'], 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 10.9.5'],
+  'samsung internet': [devices['Galaxy S9+'], 'Mozilla/5.0 (Linux; Android 14; SM-S918N) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36'],
+  'desktop chrome': [devices['Desktop Chrome'], null],
+};
+for (const [name, [dev, userAgent]] of Object.entries(kinds)) {
+  const c = await b.newContext({ ...dev, ...(userAgent ? { userAgent } : {}) });
+  const pg = await c.newPage();
+  await pg.goto(URL0);
+  await pg.waitForSelector('#installOpen', { state: 'visible', timeout: 15000 });
+  await pg.waitForTimeout(500);
+  const link = await pg.isVisible('#installLink') ? `${await pg.textContent('#installLink')} → ${(await pg.getAttribute('#installLink', 'href')).slice(0, 90)}` : '-';
+  console.log(`${name}: bar ${await pg.isVisible('#installBar')} | link ${link} | ${(await pg.textContent('#installMsg')).replace(/^.*?있어요\. /, '')}`);
+  if (name === 'desktop chrome') { await pg.click('#installOpen'); console.log('desktop 앱 설치 button:', await pg.isVisible('#installBar'), '|', (await pg.textContent('#installMsg')).replace(/^.*?있어요\. /, '')); }
+  await pg.screenshot({ path: `${outDir}/pwa-${name.replace(/ /g, '-')}.png` });
+  await c.close();
+}
 await b.close();
 fs.rmSync(dir, { recursive: true, force: true });

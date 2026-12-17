@@ -174,13 +174,16 @@ input[type=number]{width:5.5em}
 .prompter .pempty{margin:4px 10px}
 @media(prefers-reduced-motion:reduce){.prompter li button{transition:none}}
 .installbar{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin-top:16px;padding:12px 14px;border-radius:18px;background:var(--soft)}
-.installbar img{border-radius:10px;flex:none}.installbar #installMsg{flex:1 1 220px;font-size:15px}.installbar .acts{display:flex;gap:8px;margin-left:auto}
+.installbar img{border-radius:10px;flex:none}.installbar a.primary{background:var(--coral);color:#fff}
+.top .head{position:relative}.top .head svg{pointer-events:none}.appbtn{position:absolute;z-index:1;top:10px;right:18px;min-height:40px;padding:0 14px;font-size:14px;background:rgba(255,255,255,.2);color:#fff}
+.appbtn:hover{background:rgba(255,255,255,.3);filter:none}.top .appbtn svg{display:block;width:16px;height:16px;opacity:1}.installbar #installMsg{flex:1 1 200px;font-size:15px}@media(max-width:560px){.installbar .acts{flex-basis:100%;justify-content:flex-end}}.installbar .acts{display:flex;gap:8px;margin-left:auto}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="wrap head">
+    <button class="appbtn" id="installOpen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v9.6l3.3-3.3 1.4 1.4L12 16.4l-5.7-5.7 1.4-1.4 3.3 3.3zM5 19h14v2H5z"/></svg>앱 설치</button>
     <div>
       <h1>한소절 코치</h1>
       <p>원곡과 비교해 소절마다 짚어 주거나, 원곡 없이 마이크만으로 음정·박자·호흡·공명을 봐 줘요.</p>
@@ -200,7 +203,7 @@ input[type=number]{width:5.5em}
 <div class="installbar" id="installBar" role="region" aria-label="앱 설치 안내" hidden>
   <img src="icons/icon-192.png" alt="" width="40" height="40">
   <span id="installMsg"></span>
-  <span class="acts"><button class="primary" id="installBtn" hidden>앱으로 설치</button><button id="installClose">닫기</button></span>
+  <span class="acts"><button class="primary" id="installBtn" hidden>앱으로 설치</button><a class="btn primary" id="installLink" hidden></a><button id="installClose">닫기</button></span>
 </div>
 <div id="mode-song" role="tabpanel" aria-labelledby="tab-song">
   <section id="songSec">
