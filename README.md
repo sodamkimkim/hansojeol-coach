@@ -64,7 +64,7 @@
 
 ## 배포 (GitHub Pages)
 
-정적 파일뿐이라 저장소 Settings → Pages에서 *Deploy from a branch*를 고르고 `main` / root를 선택하면 됩니다. 마이크는 HTTPS 페이지에서만 동작합니다. `coi-sw.js`가 cross-origin isolation 헤더를 붙여 CPU 분리를 여러 코어로 돌립니다.
+정적 파일뿐이라 저장소 Settings → Pages에서 *Deploy from a branch*를 고르고 `main` / root를 선택하면 됩니다. 앱 페이지에는 `noindex`가 있어 검색 결과에 나오지 않습니다(링크를 아는 사람은 누구나 열 수 있음). 마이크는 HTTPS 페이지에서만 동작합니다. `coi-sw.js`가 cross-origin isolation 헤더를 붙여 CPU 분리를 여러 코어로 돌립니다.
 
 로컬에서 확인:
 
