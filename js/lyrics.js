@@ -141,3 +141,28 @@ export function linesForSpans(log, end, spans) {
     return ranked.filter(([, o], k) => k === 0 || o >= 0.3 * (e - s)).map(([i]) => i).sort((a, b) => a - b);
   });
 }
+
+// ---------------------------------------------------------------- finding lyrics
+// The app never fetches lyrics itself: this opens an ordinary web search in a new tab, and the singer pastes what they copy.
+export function cleanTitle(t) {
+  const raw = String(t || '').replace(/\.(mp3|m4a|wav|flac|ogg|aac|webm)$/i, '');
+  const s = raw
+    .replace(/[\[(（【][^\])）】]*[\])）】]/g, ' ')                       // (Official Audio), [MV], (Live)
+    .replace(/\bofficial\s+(music\s+)?(audio|video|mv)\b|\bM\/?V\b|\blyrics?(\s+video)?\b/gi, ' ')
+    .replace(/^\s*\d{1,3}\s*[.\-_)]\s+/, '')                              // track numbers like "03. "
+    .replace(/_+/g, ' ').replace(/\s*[-–—|]\s*$/, '').replace(/\s+/g, ' ').trim();
+  return s || raw.trim();
+}
+export function lyricsSearchUrl(title, site) {
+  const q = encodeURIComponent(`${cleanTitle(title)} 가사`);
+  return site === 'google' ? `https://www.google.com/search?q=${q}` : `https://search.naver.com/search.naver?query=${q}`;
+}
+// links: { naver, google } anchor elements; getTitle(): current title; onEmpty(): when there is no title yet
+export function bindLyricsSearch(links, getTitle, onEmpty) {
+  for (const [site, a] of Object.entries(links)) {
+    a.target = '_blank'; a.rel = 'noopener noreferrer';
+    const refresh = () => { const t = cleanTitle(getTitle()); a.href = t ? lyricsSearchUrl(t, site) : '#'; return t; };
+    refresh();
+    a.addEventListener('click', (e) => { if (!refresh()) { e.preventDefault(); onEmpty(); } });
+  }
+}

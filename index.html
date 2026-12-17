@@ -143,6 +143,7 @@ input[type=number]{width:5.5em}
 .rounds{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px}
 .rd{background:var(--soft);border-radius:10px;padding:4px 10px;font-size:14px}
 .rh{margin-top:22px}.rh .meta{font-family:"IBM Plex Sans KR",sans-serif;font-size:15px;margin-left:6px}
+.findrow{margin:8px 0}.findrow .hint{flex:1 1 220px;margin:0}
 .lyrsrc{margin-top:14px}.lyrsrc>.row select{flex:1 1 200px}
 #fLyrEditor{margin-top:10px}
 .prompter{margin-top:14px;border:1px solid var(--line);border-radius:20px;padding:8px;max-height:min(42vh,300px);overflow-y:auto;overscroll-behavior:contain;position:relative}
@@ -241,6 +242,7 @@ input[type=number]{width:5.5em}
     <h3>소절 <span class="meta" id="phCount"></span></h3>
     <details id="lyricsBox">
       <summary>가사 붙여넣기</summary>
+      <div class="row findrow"><a class="btn" id="sFindN" href="#"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 4a6 6 0 1 0 3.7 10.7l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>가사 찾기</a><a class="btn" id="sFindG" href="#">구글에서</a><span class="hint">새 탭에서 곡 제목으로 검색해요. 가사를 복사해 아래에 붙여넣으세요.</span></div>
       <textarea id="lyrics" rows="7" placeholder="가사를 줄 단위로 붙여넣으세요. 예) 유튜브뮤직 PC 웹의 가사 탭에서 복사"></textarea>
       <div class="row" style="margin-top:8px"><button id="fitLyrics" class="primary">소절에 맞추기</button><span class="hint" style="margin:0">줄마다 글자 수를 원곡 음 개수와 비교해 붙여요. 틀린 곳은 아래에서 고치세요.</span></div>
     </details>
@@ -255,7 +257,8 @@ input[type=number]{width:5.5em}
     <div class="lyrsrc">
       <div class="row"><label for="fSong" class="meta">가사</label><select id="fSong"></select><button id="fLyrEdit" type="button">가사 넣기</button></div>
       <div id="fLyrEditor" class="ctl" hidden>
-        <input type="text" id="fLyrTitle" placeholder="노래 제목" aria-label="노래 제목">
+        <input type="text" id="fLyrTitle" placeholder="노래 제목 (가수 이름도 쓰면 더 잘 찾아요)" aria-label="노래 제목">
+        <div class="row findrow"><a class="btn" id="fFindN" href="#"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 4a6 6 0 1 0 3.7 10.7l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>가사 찾기</a><a class="btn" id="fFindG" href="#">구글에서</a><span class="hint">새 탭에서 ‘제목 가사’로 검색해요. 가사를 복사해 아래에 붙여넣으세요.</span></div>
         <textarea id="fLyrics" rows="8" aria-label="가사" placeholder="가사를 줄 단위로 붙여넣으세요. 한 줄이 숨 한 번에 부르는 만큼이면 잘 따라가요. 예) 유튜브뮤직 PC 웹의 가사 탭에서 복사"></textarea>
         <div class="row"><button id="fLyrDone" class="primary" type="button">다 넣었어요</button><button id="fLyrDel" type="button">이 가사 삭제</button></div>
       </div>

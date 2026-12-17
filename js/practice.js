@@ -1,7 +1,7 @@
 // "무반주 연습" (free a cappella singing) and "발성·샘플 연습" (the app plays the answer) tabs.
 import { FRAME_SEC, noteName } from './dsp.js';
 import { lyricLines, distributeLyrics, syllables } from './analysis.js';
-import { Prompter, linesForSpans } from './lyrics.js';
+import { Prompter, linesForSpans, bindLyricsSearch } from './lyrics.js';
 import {
   $, esc, ICON, toast, hideToast, call, audioCtx, stopPlay, playPCM, playTone, playNotes, playGlide,
   fileToMono, openMic, closeMic, capture, meterWidth, metronome, themeColors, drawPitch, bar, fmtScore, mmss,
@@ -99,6 +99,7 @@ function setupLyrics() {
   P.fp = new Prompter($('fPrompt'), { tapHint: '줄을 누르면 거기서부터 불러요. 부르는 동안에는 숨 쉬는 틈마다 다음 줄로 넘어가고, 어긋나면 줄을 눌러 맞추면 돼요.' });
   renderLyrSel(); refreshPrompt();
   $('fSong').addEventListener('change', () => pickLyr($('fSong').value));
+  bindLyricsSearch({ naver: $('fFindN'), google: $('fFindG') }, () => $('fLyrTitle').value, () => { toast('노래 제목을 먼저 적어 주세요.'); $('fLyrTitle').focus(); });
   $('fLyrEdit').addEventListener('click', () => {
     if (!curLyr()) { pickLyr('+'); return; }
     if ($('fLyrEditor').hidden) openLyrEditor(true); else closeLyrEditor();

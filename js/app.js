@@ -2,7 +2,7 @@ import { CATS, distributeLyrics } from './analysis.js';
 import { FRAME_SEC, noteName, resample } from './dsp.js';
 import { $, esc, mmss, ICON, toast, call, setProgress, audioCtx, stopPlay, playPCM, playTone, decodeFile, fileToMono, openMic, closeMic, capture, meterWidth, themeColors, bar } from './common.js';
 import { initPractice, leavePractice } from './practice.js';
-import { Prompter } from './lyrics.js';
+import { Prompter, bindLyricsSearch } from './lyrics.js';
 
 {
 const MODEL_URL = new URL('../models/UVR_MDXNET_KARA.onnx', import.meta.url).href;
@@ -216,6 +216,7 @@ $('phraseList').addEventListener('input', (e) => {
 });
 $('phraseList').addEventListener('change', (e) => { if (e.target.classList.contains('lyr')) renderSelects(); });
 $('title').addEventListener('input', () => { if (!st.song) return; st.song.title = $('title').value || '제목 없음'; saveSong(st.song); renderSongs(); });
+bindLyricsSearch({ naver: $('sFindN'), google: $('sFindG') }, () => (st.song ? $('title').value : ''), () => { toast('위의 곡 제목을 먼저 적어 주세요.'); $('title').focus(); });
 $('lyrics').addEventListener('input', () => { if (!st.song) return; st.song.lyrics = $('lyrics').value; saveSong(st.song); refreshPrompt(); });
 $('fitLyrics').addEventListener('click', () => {
   if (!st.song) return;
