@@ -26,8 +26,10 @@ await page.screenshot({ path: `${outDir}/ls-setup.png` });
 await page.click('#lsCancel');
 console.log('after 취소: box', await vis('#listenBox'), '| add buttons', await vis('#addRow'));
 
-// listen to the whole recording
+// listen to the whole recording (desktop Chrome starts on 다른 탭 소리 받기: pick 마이크로 듣기)
 await page.click('#micReg');
+if (await vis('#lsSrc')) await page.click('#lsSrc [data-src=mic]');
+console.log('source:', (await page.textContent('#lsSrc .chip.on')).trim(), '| start button:', await page.textContent('#lsStart'));
 await page.fill('#lsTitle', '테스트 곡');
 await page.fill('#lsArtist', '테스트 가수');
 await page.click('#lsStart');

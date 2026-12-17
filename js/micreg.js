@@ -61,17 +61,20 @@ export function suggestRange(x, sr, { gapSec = 1.0, minSec = 4, pad = 0.3 } = {}
   return { env, hop: ENV_SEC, segments: sec, pick: [...pick], floor, top };
 }
 
-// the chosen part at the separation model's rate, at a level like a mastered track (mic recordings come in quiet)
+// the chosen part at the separation model's rate, at a level like a mastered track (mic recordings come in quiet).
+// x: one channel, or [L, R] (tab sound) which get the same gain and come back as [L, R].
 export function prepareForSeparation(x, sr, a, b, outSr = 44100) {
-  const part = x.subarray(Math.max(0, Math.floor(a * sr)), Math.min(x.length, Math.ceil(b * sr)));
-  const y = resample(part, sr, outSr);
+  const chans = Array.isArray(x) ? x : [x];
+  const ys = chans.map((c) => resample(c.subarray(Math.max(0, Math.floor(a * sr)), Math.min(c.length, Math.ceil(b * sr))), sr, outSr));
+  const n = ys[0].length;
   let e = 0;
-  for (let i = 0; i < y.length; i++) e += y[i] * y[i];
-  const rms = Math.sqrt(e / (y.length || 1));
-  const abs = new Float32Array(Math.ceil(y.length / 7));
-  for (let i = 0, j = 0; i < y.length; i += 7, j++) abs[j] = Math.abs(y[i]);
-  const peak = pct(abs, 0.999) || 1e-4;
+  for (const y of ys) for (let i = 0; i < n; i++) e += y[i] * y[i];
+  const rms = Math.sqrt(e / ((n * ys.length) || 1));
+  const abs = new Float32Array(Math.ceil(n / 7) * ys.length);
+  let j = 0;
+  for (const y of ys) for (let i = 0; i < n; i += 7) abs[j++] = Math.abs(y[i]);
+  const peak = pct(abs.subarray(0, j), 0.999) || 1e-4;
   const g = Math.min(0.9 / peak, 0.2 / (rms || 1e-4), 60);
-  for (let i = 0; i < y.length; i++) { const v = y[i] * g; y[i] = v > 0.99 ? 0.99 : v < -0.99 ? -0.99 : v; }
-  return y;
+  for (const y of ys) for (let i = 0; i < n; i++) { const v = y[i] * g; y[i] = v > 0.99 ? 0.99 : v < -0.99 ? -0.99 : v; }
+  return Array.isArray(x) ? ys : ys[0];
 }

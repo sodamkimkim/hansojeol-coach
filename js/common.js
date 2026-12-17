@@ -128,17 +128,21 @@ export async function openMic() {
 }
 export function closeMic(stream) { try { stream?.getTracks().forEach((t) => t.stop()); } catch (e) { /* ignore */ } }
 // Records from an open stream. onLevel(dB, seconds recorded) per buffer; autoStop: stop after the voice has come and gone.
-export function capture(stream, { onLevel, autoStop, onAutoStop, maxSec = 600 } = {}) {
+// stereo: also keep left and right (tab sound), returned as L and R next to the mono x.
+export function capture(stream, { onLevel, autoStop, onAutoStop, maxSec = 600, stereo = false } = {}) {
   const c = audioCtx();
   const src = c.createMediaStreamSource(stream);
-  const proc = c.createScriptProcessor(4096, 1, 1);
+  const ch = stereo ? 2 : 1;
+  const proc = c.createScriptProcessor(4096, ch, 1);
+  if (stereo) { proc.channelCount = 2; proc.channelCountMode = 'explicit'; proc.channelInterpretation = 'speakers'; }
   const mute = c.createGain(); mute.gain.value = 0;
-  const chunks = [];
+  const chunks = [], chunksR = [];
   let n = 0, noise = null, peak = -120, quietSince = 0, done = false;
   proc.onaudioprocess = (ev) => {
     if (done) return;
     const d = ev.inputBuffer.getChannelData(0);
     chunks.push(new Float32Array(d)); n += d.length;
+    if (stereo) chunksR.push(new Float32Array(ev.inputBuffer.numberOfChannels > 1 ? ev.inputBuffer.getChannelData(1) : d));
     let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] * d[i];
     const db = 10 * Math.log10(s / (d.length / 4) + 1e-10);
     const sec = n / c.sampleRate;
@@ -163,9 +167,13 @@ export function capture(stream, { onLevel, autoStop, onAutoStop, maxSec = 600 } 
     stop() {
       done = true;
       try { proc.disconnect(); src.disconnect(); mute.disconnect(); } catch (e) { /* ignore */ }
+      const join = (parts) => { const y = new Float32Array(n); let o = 0; for (const p of parts) { y.set(p, o); o += p.length; } return y; };
+      if (!stereo) return { x: join(chunks), sr: c.sampleRate };
+      const L = join(chunks); chunks.length = 0;
+      const R = join(chunksR); chunksR.length = 0;
       const x = new Float32Array(n);
-      let o = 0; for (const ch of chunks) { x.set(ch, o); o += ch.length; }
-      return { x, sr: c.sampleRate };
+      for (let i = 0; i < n; i++) x[i] = 0.5 * (L[i] + R[i]);
+      return { x, L, R, sr: c.sampleRate };
     },
   };
 }

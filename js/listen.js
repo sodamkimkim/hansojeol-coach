@@ -1,4 +1,5 @@
-// 마이크로 원곡 듣기: register a song by playing it (a music app, a speaker…) and listening through the mic.
+// 원곡 틀어서 등록: register a song by playing it and listening, either through the mic (a music app, a speaker…)
+// or, in desktop Chrome/Edge, straight from another tab's sound (screen sharing with tab audio: no speaker, no room).
 // Steps: set up → listen (time, level, waveform so far) → keep the song part (suggested automatically, editable,
 // with listening) → hand the part to the song tab, which separates the voice like an uploaded file.
 // The recording itself stays in memory only and is dropped once the part is handed over.
@@ -8,6 +9,13 @@ import { suggestRange } from './micreg.js';
 const MAX_SEC = 600, MIN_SEC = 5, PREVIEW = 5, PAD = 9;   // PAD: room for the handles at both ends of the waveform
 let ls = null;                         // the session: { step, stream, cap, levels, t0, gapped, lock, rec, rg, a, b, drag }
 let opts = { onUse: null, isBusy: () => false };
+const ua = navigator.userAgent;
+// sharing a tab with its sound: desktop Chrome and Edge (phones have no screen sharing in the browser)
+export const tabSupported = !!navigator.mediaDevices?.getDisplayMedia && /Chrome\/|Edg\//.test(ua) && !/Android|Mobile|iPhone|iPad/.test(ua);
+const TIP = {
+  mic: 'PC나 블루투스 스피커로 틀고 휴대폰을 스피커 가까이, 울림이 적은 방에 두면 가장 정확해요.',
+  tab: '스피커 볼륨이나 이어폰과 상관없이 탭 소리를 그대로 받아서 파일로 올린 것만큼 정확해요. 음악 사이트 화면 안의 볼륨은 올려 두세요.',
+};
 
 export const listening = () => !!ls;
 
@@ -18,9 +26,19 @@ function show(step) {
   if (ls) ls.step = step;
 }
 
+function setSrc(src) {
+  ls.src = src;
+  for (const b of $('lsSrc').querySelectorAll('[data-src]')) { const on = b.dataset.src === src; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+  $('lsStepsMic').hidden = src !== 'mic';
+  $('lsStepsTab').hidden = src !== 'tab';
+  $('lsTip').textContent = TIP[src];
+  $('lsStart').textContent = src === 'tab' ? '탭 고르고 시작' : '듣기 시작';
+}
+
 function open() {
   if (opts.isBusy()) { toast('지금 하던 일을 먼저 끝내 주세요.'); return; }
   ls = { step: 'setup' };
+  setSrc(tabSupported ? 'tab' : 'mic');
   show('setup');
   $('listenBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -34,18 +52,48 @@ export function closeListen() {
   show(null);
 }
 
+async function openTab() {
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { displaySurface: 'browser' },
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
+      preferCurrentTab: false, selfBrowserSurface: 'exclude', systemAudio: 'exclude', monitorTypeSurfaces: 'exclude',
+    });
+  } catch (e) {
+    toast(e?.name === 'NotAllowedError' ? '탭 고르기를 취소했어요.' : '이 브라우저에서는 탭 소리를 받을 수 없어요. 마이크로 듣기를 써 주세요.');
+    return null;
+  }
+  stream.getVideoTracks().forEach((t) => t.stop());   // only the sound is needed
+  const at = stream.getAudioTracks();
+  if (!at.length) {
+    closeMic(stream);
+    toast('소리가 같이 공유되지 않았어요. ‘Chrome 탭’에서 노래가 나오는 탭을 고르고 탭 오디오 공유를 켠 채로 공유해 주세요.', 9000);
+    return null;
+  }
+  // 크롬 위쪽의 ‘공유 중지’ works like 멈추기
+  at[0].addEventListener('ended', () => { if (ls?.cap) stop(); });
+  return stream;
+}
+
 async function start() {
   stopPlay();
   audioCtx();
   let stream;
-  try { stream = await openMic(); } catch (e) {
-    toast('마이크를 쓸 수 없어요. 브라우저 설정에서 이 사이트의 마이크를 허용해 주세요.');
-    return;
+  if (ls.src === 'tab') {
+    stream = await openTab();
+    if (!stream || !ls) { closeMic(stream); return; }
+  } else {
+    try { stream = await openMic(); } catch (e) {
+      toast('마이크를 쓸 수 없어요. 브라우저 설정에서 이 사이트의 마이크를 허용해 주세요.');
+      return;
+    }
   }
   const t0 = performance.now(), levels = [];
   ls.stream = stream; ls.levels = levels; ls.t0 = t0; ls.gapped = false;
   ls.cap = capture(stream, {
     maxSec: MAX_SEC,
+    stereo: ls.src === 'tab',
     onAutoStop: () => { toast('10분이 지나서 멈췄어요.'); stop(); },
     onLevel: (db, sec) => {
       levels.push(db);
@@ -65,12 +113,16 @@ function live() {
   const sec = ls.cap.seconds();
   $('lsTime').textContent = mmss(sec);
   const L = ls.levels;
-  let hint = '노래가 끝나면 멈추기를 누르세요. 최대 10분까지 들어요.';
-  if (ls.gapped) hint = '다른 앱으로 가 있는 동안 듣기가 멈췄어요. 알림창의 재생 버튼으로 틀거나 다른 기기로 틀어 주세요. 멈추고 다시 들어도 돼요.';
+  const tab = ls.src === 'tab';
+  let hint = tab ? '고른 탭의 소리를 받고 있어요. 노래가 끝나면 이 탭으로 돌아와 멈추기를 누르세요. 크롬 위쪽의 ‘공유 중지’를 눌러도 멈춰요. 최대 10분까지 들어요.'
+    : '노래가 끝나면 멈추기를 누르세요. 최대 10분까지 들어요.';
+  if (ls.gapped) hint = tab ? '받는 소리가 잠깐 끊겼어요. 다 듣고 나서 앞뒤 구간을 확인해 보세요.'
+    : '다른 앱으로 가 있는 동안 듣기가 멈췄어요. 알림창의 재생 버튼으로 틀거나 다른 기기로 틀어 주세요. 멈추고 다시 들어도 돼요.';
   else if (sec > 8) {
     const s = Float32Array.from(L).sort();
     const lo = s[Math.floor(s.length * 0.05)], hi = s[Math.floor(s.length * 0.95)];
-    if (hi < -50 || hi - lo < 8) hint = '노래 소리가 거의 안 들려요. 볼륨을 올리거나 휴대폰을 스피커 가까이 두세요.';
+    if (hi < -50 || hi - lo < 8) hint = tab ? '고른 탭에서 소리가 안 들어와요. 그 탭에서 노래를 재생했는지, 그 사이트 화면 안의 볼륨이 올라가 있는지 확인하세요.'
+      : '노래 소리가 거의 안 들려요. 볼륨을 올리거나 휴대폰을 스피커 가까이 두세요.';
   }
   if ($('lsHint').textContent !== hint) $('lsHint').textContent = hint;
   drawWave($('lsWave'), L, null);
@@ -179,15 +231,22 @@ function bindTrimCanvas() {
 }
 
 function use() {
-  const { rec, a, b } = ls;
+  const { rec, a, b, src } = ls;
   const title = $('lsTitle').value.trim(), artist = $('lsArtist').value.trim();
   closeListen();
   $('lsTitle').value = ''; $('lsArtist').value = '';
-  opts.onUse?.({ x: rec.x, sr: rec.sr, a, b, title, artist });
+  opts.onUse?.({ x: rec.x, L: rec.L, R: rec.R, sr: rec.sr, a, b, title, artist, src });
 }
 
 export function initListen(o) {
   opts = { ...opts, ...o };
+  if (tabSupported) {
+    $('lsSrc').hidden = false;
+    $('micRegTitle').textContent = $('lsHead').textContent = '원곡 틀어서 등록';
+    $('listenBox').setAttribute('aria-label', '원곡 틀어서 등록');
+    $('micRegText').textContent = '파일이 없을 때: 유튜브뮤직 같은 다른 탭의 소리를 바로 받거나, 스피커로 튼 노래를 마이크로 듣고 등록해요.';
+  }
+  $('lsSrc').addEventListener('click', (e) => { const b = e.target.closest('[data-src]'); if (b && ls) setSrc(b.dataset.src); });
   $('micReg').addEventListener('click', open);
   $('lsCancel').addEventListener('click', closeListen);
   $('lsCancel2').addEventListener('click', closeListen);

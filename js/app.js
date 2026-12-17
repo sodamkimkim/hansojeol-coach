@@ -83,14 +83,14 @@ function prepareSong(file) {
     return { L, R, duration: ab.duration, meta: splitSongName(file.name) };
   });
 }
-// 마이크로 원곡 듣기: the part of the recording the user kept
-function prepareHeard({ x, sr, a, b, title, artist }) {
+// 원곡 틀어서 등록: the part of the recording the user kept (mic: one channel; another tab's sound: stereo)
+function prepareHeard({ x, L: l, R: r, sr, a, b, title, artist, src = 'mic' }) {
   return register(async () => {
     setPrep('녹음 정리 중', 1, '');
-    const L = prepareForSeparation(x, sr, a, b);
+    const [L, R] = l && r ? prepareForSeparation([l, r], sr, a, b) : ((m) => [m, m.slice()])(prepareForSeparation(x, sr, a, b));
     const d = new Date();
-    const name = title || `마이크로 등록한 곡 ${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-    return { L, R: L.slice(), duration: b - a, meta: { title: name, artist }, src: 'mic' };
+    const name = title || `${src === 'tab' ? '탭 소리로' : '마이크로'} 등록한 곡 ${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return { L, R, duration: b - a, meta: { title: name, artist }, src };
   });
 }
 
@@ -119,8 +119,8 @@ async function register(load) {
     for (let i = 0; i < vocal.length; i++) vocal[i] = Math.max(-32768, Math.min(32767, Math.round(r.vocal[i] * 32767)));
     const song = {
       id: 's' + Date.now(), ...meta, createdAt: Date.now(), duration,
-      // src 'mic' travels with the reference to scoring, which is more careful with short notes then
-      ref: src ? { ...r.ref, src } : r.ref, vocal, lyrics: '', last: {}, history: [], range: [0, r.ref.phrases.length - 1],
+      // src 'mic' travels with the reference to scoring, which is more careful with short notes then (tab sound is clean)
+      ref: src === 'mic' ? { ...r.ref, src } : r.ref, vocal, lyrics: '', last: {}, history: [], range: [0, r.ref.phrases.length - 1],
     };
     if (src) song.src = src;
     if (!song.ref.phrases.length) throw new Error(src === 'mic' ? '노래 목소리를 찾지 못했어요. 볼륨을 올리거나 휴대폰을 스피커 가까이 두고 다시 들려 주세요.' : '노래 목소리를 찾지 못했어요. 보컬이 있는 원곡인지 확인해 주세요.');
@@ -159,7 +159,7 @@ function openSong(song) {
   $('artist').value = song.artist || '';
   $('lyrics').value = song.lyrics || '';
   const P = song.ref.phrases;
-  $('songMeta').textContent = `${song.src === 'mic' ? '마이크로 등록 · ' : ''}${mmss(song.duration)} · 소절 ${P.length}개 · 음 ${song.ref.notes.length}개${song.history.length ? ` · 연습 ${song.history.length}번, 최근 ${song.history[song.history.length - 1].total}점` : ''}`;
+  $('songMeta').textContent = `${{ mic: '마이크로 등록 · ', tab: '탭 소리로 등록 · ' }[song.src] || ''}${mmss(song.duration)} · 소절 ${P.length}개 · 음 ${song.ref.notes.length}개${song.history.length ? ` · 연습 ${song.history.length}번, 최근 ${song.history[song.history.length - 1].total}점` : ''}`;
   $('phCount').textContent = `${P.length}개`;
   renderSelects();
   renderPhrases();
