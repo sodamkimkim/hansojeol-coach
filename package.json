@@ -1,0 +1,18 @@
+{
+  "type": "module",
+  "name": "hansojeol-coach",
+  "version": "1.0.0",
+  "description": "무반주 노래를 소절마다 채점하는 브라우저 앱",
+  "scripts": {
+    "serve": "python3 -m http.server 8765",
+    "test:lyrics": "node test/lyrics-test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "private": true,
+  "devDependencies": {
+    "onnxruntime-node": "^1.31.1",
+    "onnxruntime-web": "^1.31.1"
+  }
+}

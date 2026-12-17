@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한소절 코치</title>
+<meta name="claude:search" content="원곡 MP3를 올리면 목소리를 분리해 기준 음정과 소절을 만들고, 무반주로 부른 노래를 소절마다 음정·리듬·박자·호흡·공명으로 채점해 주는 노래 연습 도구. 소절별 음정 그래프와 원곡·내 노래 비교 듣기, 가사 붙여넣기를 지원한다. 노래방 채점기, 보컬 트레이너, 음정 연습 앱과 비슷하다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
+<script>
+// Multi-threaded separation needs cross-origin isolation; coi-sw.js adds the headers, then one reload.
+if (!self.crossOriginIsolated && 'serviceWorker' in navigator && self.isSecureContext) {
+  navigator.serviceWorker.register('coi-sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+    let tried = null; try { tried = sessionStorage.getItem('coi-reload'); sessionStorage.setItem('coi-reload', '1'); } catch (e) { tried = '1'; }
+    if (!self.crossOriginIsolated && !tried) location.reload();
+  }).catch(() => {});
+}
+</script>
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fffaf6,#15110f);--ink:light-dark(#201915,#f7efe8);--mute:light-dark(#6e625a,#b9aca2);
+  --coral:#e5432a;--coral2:light-dark(#c9351e,#ff6a50);--sun:#ffc93c;--line:light-dark(#ecdcd2,#30271f);
+  --soft:light-dark(#fbece4,#221a15);--ref:light-dark(#3a302a,#e2d6cc);--track:light-dark(#f1e1d8,#2b221c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+h1,h2,.big,.score{font-family:"Black Han Sans","IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.05}
+.wrap{max-width:980px;margin:0 auto;padding:0 18px}
+.top{background:var(--coral);color:#fff}
+.top .wrap{padding-top:26px;padding-bottom:24px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:end}
+.top h1{font-size:46px;margin:0 0 8px}
+.top p{margin:0;max-width:60ch;font-size:16px;color:#fff3ee}
+.top svg{width:150px;height:auto;opacity:.95}
+@media(max-width:560px){.top svg{display:none}.top .wrap{grid-template-columns:1fr}.top h1{font-size:38px}}
+section{padding:22px 0;border-bottom:1px solid var(--line)}
+h2{font-size:28px;margin:0 0 12px}
+h3{font-size:18px;margin:18px 0 8px}
+.hint{color:var(--mute);font-size:14px;margin:6px 0 0}
+button,.btn{font:inherit;font-size:15px;font-weight:600;border:0;border-radius:999px;padding:0 16px;min-height:44px;cursor:pointer;background:var(--soft);color:var(--ink);display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+button:hover,.btn:hover{filter:brightness(.97)}
+button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button.primary{background:var(--coral);color:#fff}
+button[disabled]{opacity:.5;cursor:default}
+button svg{width:16px;height:16px;fill:currentColor;flex:none}
+input[type=text],select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:44px}
+textarea{width:100%;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chip{background:var(--soft);border-radius:14px;padding:10px 14px;min-height:44px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:0;font-weight:600}
+.chip small{font-weight:400;color:var(--mute);font-size:13px}
+.chip.on{background:var(--ink);color:var(--bg)}
+.chip.on small{color:inherit;opacity:.75}
+.drop{display:flex;flex-direction:column;gap:4px;border:2px dashed color-mix(in srgb,var(--coral) 55%,transparent);border-radius:16px;padding:20px;cursor:pointer;background:color-mix(in srgb,var(--coral) 6%,transparent)}
+.drop b{font-size:18px;color:var(--coral2)}
+.drop span{color:var(--mute);font-size:14px}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop.compact{padding:10px 16px;flex-direction:row;align-items:center;border-width:1.5px}
+.drop.compact b{font-size:16px}.drop.compact b::before{content:"+ "}.drop.compact span{display:none}
+.drop.over{background:color-mix(in srgb,var(--coral) 16%,transparent)}
+.prep{margin-top:14px}
+.bar{height:10px;border-radius:99px;background:var(--track);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--coral);border-radius:inherit;transition:width .3s}
+.prep b{display:block;margin-bottom:6px}
+.songhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.songhead input{font-family:"Black Han Sans",sans-serif;font-size:26px;flex:1 1 240px;border:0;border-bottom:2px solid var(--line);border-radius:0;padding:4px 0;background:transparent}
+.meta{color:var(--mute);font-size:14px}
+.practice{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;margin-top:16px;padding:18px;border-radius:20px;background:var(--soft)}
+.recbtn{width:88px;height:88px;border-radius:50%;background:var(--coral);color:#fff;font-size:15px;flex-direction:column;justify-content:center;padding:0;gap:2px;box-shadow:0 6px 18px color-mix(in srgb,var(--coral) 35%,transparent)}
+.recbtn svg{width:26px;height:26px}
+.recbtn.on{background:var(--ink);color:var(--bg);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--coral) 25%,transparent)}}
+@media(prefers-reduced-motion:reduce){.recbtn.on{animation:none}.bar i{transition:none}}
+.ctl{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row select{flex:1 1 150px;max-width:100%}
+.meter{height:8px;border-radius:9px;background:var(--track);overflow:hidden;flex:1 1 120px}
+.meter i{display:block;height:100%;width:0;background:var(--coral)}
+.filebtn{position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.check{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px}
+.check input{width:20px;height:20px;accent-color:var(--coral)}
+.warn{background:color-mix(in srgb,var(--sun) 30%,transparent);border-radius:12px;padding:10px 12px;font-size:14px;margin:0}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+#result{padding-top:6px}
+.sum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;background:var(--ink);color:var(--bg);border-radius:22px;padding:20px 22px}
+.big{font-size:72px;color:var(--sun)}
+.big small{font-size:22px;margin-left:4px;color:inherit}
+.cats{display:grid;gap:7px}
+.cat{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2.2em;gap:10px;align-items:center;font-size:15px}
+.cat .bar{background:color-mix(in srgb,var(--bg) 22%,transparent)}
+.cat .bar i{background:var(--sun)}
+.cat b{text-align:right}
+.lines{margin:14px 0 6px;padding-left:20px}
+.lines li{margin:3px 0}
+.card{padding:18px 0;border-top:1px solid var(--line)}
+.card header{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.card header .t{font-weight:700;font-size:18px}
+.card header .lyric{color:var(--mute);flex:1 1 200px}
+.score{font-size:34px;color:var(--coral2)}
+.card canvas{width:100%;height:150px;display:block;margin:8px 0}
+.mini{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:4px 0 10px}
+.mini div{font-size:13px;color:var(--mute)}
+.mini b{display:block;font-size:20px;color:var(--ink)}
+.mini .bar{height:6px;margin-top:3px}
+.fb{list-style:none;padding:0;margin:0 0 10px;display:grid;gap:4px}
+.fb li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px}
+.fb li b{color:var(--coral2)}
+.low{color:var(--coral2)!important}
+.skipped{color:var(--mute);padding:10px 0;border-top:1px solid var(--line)}
+ol.phrases{list-style:none;padding:0;margin:0}
+.ph{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.ph .n{font-family:"Black Han Sans",sans-serif;font-size:22px;color:var(--coral2);text-align:center}
+.ph input{width:100%;min-height:40px;padding:6px 10px}
+.ph .acts{display:flex;gap:6px}
+.ph .acts button{padding:0 12px}
+.ph.sel{background:color-mix(in srgb,var(--sun) 16%,transparent)}
+.badge{font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--sun) 55%,transparent);border-radius:8px;padding:0 6px;margin-left:6px}
+@media(max-width:600px){.practice{grid-template-columns:1fr;justify-items:center}.practice .ctl{width:100%}.sum{grid-template-columns:1fr}.big{font-size:60px}.ph{grid-template-columns:2em minmax(0,1fr)}.ph .acts{grid-column:2}.mini{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.mini b{font-size:17px}}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;max-width:min(92vw,520px);font-size:15px;z-index:9;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+footer{color:var(--mute);font-size:13px;padding:22px 0 40px}
+footer p{margin:4px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <h1>한소절 코치</h1>
+      <p>원곡 파일에서 가수 목소리를 뽑아 기준을 만들고, 무반주로 부르면 소절마다 음정·리듬·박자·호흡·공명을 짚어 줘요.</p>
+    </div>
+    <svg viewBox="0 0 160 90" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M6 60h26M40 44h22M70 52h18M96 30h28M132 40h22" opacity=".45"/><path d="M6 62c10 0 18-2 26-2s10-15 16-16 12 0 14 1 6 8 9 8 12 1 16-1 6-21 10-22 26 0 28 1 6 8 10 9 18 0 22 0" stroke="#ffc93c" stroke-width="4"/></g></svg>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="songSec">
+    <h2>곡</h2>
+    <div id="songList" class="chips"></div>
+    <label class="drop" id="drop">
+      <input type="file" id="mp3" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg">
+      <b>원곡 파일 올리기</b>
+      <span>MP3·M4A·WAV. 처음 한 번만 가수 목소리를 분리해서 이 기기에 저장해요. PC면 3분 곡에 1~3분쯤, 휴대폰은 더 걸려요.</span>
+    </label>
+    <div id="prep" class="prep" hidden>
+      <b id="prepTitle">준비 중</b>
+      <div class="bar"><i id="prepBar"></i></div>
+      <p class="hint" id="prepDetail"></p>
+    </div>
+  </section>
+
+  <section id="songView" hidden>
+    <div class="songhead">
+      <input type="text" id="title" aria-label="곡 제목">
+      <button id="delSong">곡 삭제</button>
+    </div>
+    <p class="meta" id="songMeta"></p>
+
+    <div class="practice">
+      <button class="recbtn" id="recBtn" aria-label="녹음 시작"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z"/></svg><span id="recLabel">녹음</span></button>
+      <div class="ctl">
+        <div class="row">
+          <label for="from" class="meta">부를 구간</label>
+          <select id="from" aria-label="시작 소절"></select>
+          <span class="meta">~</span>
+          <select id="to" aria-label="끝 소절"></select>
+        </div>
+        <div class="row">
+          <div class="meter"><i id="meter"></i></div>
+          <span class="meta" id="recTime">0:00</span>
+        </div>
+        <div class="row">
+          <button id="toneBtn"><svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/></svg>첫 음 듣기</button>
+          <button id="refBtn"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>원곡 목소리</button>
+          <span class="btn filebtn"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M5 20h14v-2H5zm7-16-5 5h3v6h4V9h3z"/></svg>녹음 파일 올리기<input type="file" id="takeFile" accept="audio/*,.m4a,.mp3,.wav,.aac,.webm,.ogg"></span>
+        </div>
+        <label class="check"><input type="checkbox" id="keyFree" checked> 키를 바꿔 불러도 감점하지 않기</label>
+        <p class="warn" id="micNote" hidden>이 화면에서는 브라우저가 마이크를 막고 있어요. 휴대폰 녹음 앱으로 고른 구간을 부른 다음 <b>녹음 파일 올리기</b>로 올려 주세요.</p>
+      </div>
+    </div>
+
+    <div id="result" hidden>
+      <h2 style="margin-top:22px">결과</h2>
+      <div class="sum">
+        <div class="big"><span id="sumTotal">0</span><small>점</small></div>
+        <div class="cats" id="sumCats"></div>
+      </div>
+      <ul class="lines" id="sumLines"></ul>
+      <p class="hint">공명은 마이크와 방 울림에 따라 달라지니 참고로만 보세요. 그래프의 회색 막대가 원곡 음, 빨간 선이 내 음정이에요.</p>
+      <div id="cards"></div>
+    </div>
+
+    <h3>소절 <span class="meta" id="phCount"></span></h3>
+    <details id="lyricsBox">
+      <summary>가사 붙여넣기</summary>
+      <textarea id="lyrics" rows="7" placeholder="가사를 줄 단위로 붙여넣으세요. 예) 유튜브뮤직 PC 웹의 가사 탭에서 복사"></textarea>
+      <div class="row" style="margin-top:8px"><button id="fitLyrics" class="primary">소절에 맞추기</button><span class="hint" style="margin:0">줄마다 글자 수를 원곡 음 개수와 비교해 붙여요. 틀린 곳은 아래에서 고치세요.</span></div>
+    </details>
+    <ol class="phrases" id="phraseList"></ol>
+  </section>
+
+  <footer>
+    <p>원곡 파일과 녹음은 외부로 보내지 않아요. 분리·분석은 이 브라우저 안에서 하고, 결과는 이 기기에만 저장돼요.</p>
+    <p>목소리 분리: Ultimate Vocal Remover의 MDX-Net KARA 모델 · ONNX Runtime Web.</p>
+  </footer>
+</main>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="js/app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#keyFree,#lyrics').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
