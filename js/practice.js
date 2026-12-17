@@ -1,7 +1,7 @@
 // "무반주 연습" (free a cappella singing) and "발성·샘플 연습" (the app plays the answer) tabs.
 import { FRAME_SEC, noteName } from './dsp.js';
 import { lyricLines, distributeLyrics, syllables } from './analysis.js';
-import { Prompter, linesForSpans, bindLyricsSearch } from './lyrics.js';
+import { Prompter, linesForSpans, bindLyricsSearch, songQuery } from './lyrics.js';
 import {
   $, esc, ICON, toast, hideToast, call, audioCtx, stopPlay, playPCM, playTone, playNotes, playGlide,
   fileToMono, openMic, closeMic, capture, meterWidth, metronome, themeColors, drawPitch, bar, fmtScore, mmss,
@@ -56,20 +56,21 @@ function saveLyr() {
 const curLyr = () => P.lyr.list.find((l) => l.id === P.lyr.cur) || null;
 function renderLyrSel() {
   const c = curLyr();
-  $('fSong').innerHTML = `<option value="">가사 없이 부르기</option>${P.lyr.list.map((l) => `<option value="${esc(l.id)}">${esc(l.title.trim() || firstLine(l.text) || '제목 없음')}</option>`).join('')}<option value="+">＋ 새 노래 가사 넣기</option>`;
+  $('fSong').innerHTML = `<option value="">가사 없이 부르기</option>${P.lyr.list.map((l) => `<option value="${esc(l.id)}">${esc(lyrLabel(l))}</option>`).join('')}<option value="+">＋ 새 노래 가사 넣기</option>`;
   $('fSong').value = c ? c.id : '';
   $('fLyrEdit').textContent = c ? '가사 고치기' : '가사 넣기';
 }
+const lyrLabel = (l) => `${l.title.trim() || firstLine(l.text) || '제목 없음'}${(l.artist || '').trim() ? ` · ${l.artist.trim()}` : ''}`;
 const firstLine = (t) => { const l = lyricLines(t)[0] || ''; return l.length > 16 ? l.slice(0, 16) + '…' : l; };
 function refreshPrompt() {
   const c = curLyr();
   const lines = c ? lyricLines(c.text) : [];
-  P.fp.set(lines.map((text) => ({ text })), { title: c ? c.title.trim() : '' });
+  P.fp.set(lines.map((text) => ({ text })), { title: c && (c.title.trim() || (c.artist || '').trim()) ? lyrLabel(c) : '' });
 }
 function pickLyr(id) {
   if (P.run) { toast('지금 녹음을 먼저 멈춰 주세요.'); renderLyrSel(); return; }
   if (id === '+') {
-    const l = { id: Date.now().toString(36), title: '', text: '' };
+    const l = { id: Date.now().toString(36), artist: '', title: '', text: '' };
     P.lyr.list.unshift(l);
     id = l.id;
   }
@@ -84,14 +85,14 @@ function pickLyr(id) {
 function openLyrEditor(focus) {
   const c = curLyr();
   if (!c) return;
-  $('fLyrTitle').value = c.title; $('fLyrics').value = c.text;
+  $('fLyrArtist').value = c.artist || ''; $('fLyrTitle').value = c.title; $('fLyrics').value = c.text;
   $('fLyrEditor').hidden = false;
-  if (focus) (c.title ? $('fLyrics') : $('fLyrTitle')).focus();
+  if (focus) (c.title ? $('fLyrics') : c.artist ? $('fLyrTitle') : $('fLyrArtist')).focus();
 }
 function closeLyrEditor() {
   const c = curLyr();
   $('fLyrEditor').hidden = true;
-  if (c && !c.title.trim() && !c.text.trim()) { P.lyr.list = P.lyr.list.filter((l) => l !== c); P.lyr.cur = ''; saveLyr(); }
+  if (c && !c.title.trim() && !(c.artist || '').trim() && !c.text.trim()) { P.lyr.list = P.lyr.list.filter((l) => l !== c); P.lyr.cur = ''; saveLyr(); }
   renderLyrSel(); refreshPrompt();
 }
 function setupLyrics() {
@@ -99,18 +100,19 @@ function setupLyrics() {
   P.fp = new Prompter($('fPrompt'), { tapHint: '줄을 누르면 거기서부터 불러요. 부르는 동안에는 숨 쉬는 틈마다 다음 줄로 넘어가고, 어긋나면 줄을 눌러 맞추면 돼요.' });
   renderLyrSel(); refreshPrompt();
   $('fSong').addEventListener('change', () => pickLyr($('fSong').value));
-  bindLyricsSearch({ naver: $('fFindN'), google: $('fFindG') }, () => $('fLyrTitle').value, () => { toast('노래 제목을 먼저 적어 주세요.'); $('fLyrTitle').focus(); });
+  bindLyricsSearch({ naver: $('fFindN'), google: $('fFindG') }, () => songQuery($('fLyrArtist').value, $('fLyrTitle').value), () => { toast('노래 제목을 먼저 적어 주세요.'); $('fLyrTitle').focus(); });
   $('fLyrEdit').addEventListener('click', () => {
     if (!curLyr()) { pickLyr('+'); return; }
     if ($('fLyrEditor').hidden) openLyrEditor(true); else closeLyrEditor();
   });
   $('fLyrDone').addEventListener('click', () => { closeLyrEditor(); if (!$('fPrompt').hidden) $('fPrompt').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
-  for (const id of ['fLyrTitle', 'fLyrics']) $(id).addEventListener('input', () => {
+  for (const id of ['fLyrArtist', 'fLyrTitle', 'fLyrics']) $(id).addEventListener('input', () => {
     const c = curLyr();
     if (!c) return;
-    c.title = $('fLyrTitle').value; c.text = $('fLyrics').value;
+    c.artist = $('fLyrArtist').value; c.title = $('fLyrTitle').value; c.text = $('fLyrics').value;
     saveLyr();
-    if (id === 'fLyrTitle') { const o = $('fSong').selectedOptions[0]; if (o) o.textContent = c.title.trim() || firstLine(c.text) || '제목 없음'; }
+    const o = $('fSong').selectedOptions[0];
+    if (o) o.textContent = lyrLabel(c);
     refreshPrompt();
   });
   let delArmed = 0;

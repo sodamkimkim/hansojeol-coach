@@ -70,6 +70,8 @@ textarea{width:100%;resize:vertical}
 .prep b{display:block;margin-bottom:6px}
 .songhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .songhead input{font-family:"Black Han Sans",sans-serif;font-size:26px;flex:1 1 240px;border:0;border-bottom:2px solid var(--line);border-radius:0;padding:4px 0;background:transparent}
+.songhead input.artist{font-family:inherit;font-size:17px;flex:1 1 140px;min-height:40px}
+.pair input{flex:1 1 140px}
 .meta{color:var(--mute);font-size:14px}
 .practice{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;margin-top:16px;padding:18px;border-radius:20px;background:var(--soft)}
 .recbtn{width:88px;height:88px;border-radius:50%;background:var(--coral);color:#fff;font-size:15px;flex-direction:column;justify-content:center;padding:0;gap:2px;box-shadow:0 6px 18px color-mix(in srgb,var(--coral) 35%,transparent)}
@@ -199,7 +201,8 @@ input[type=number]{width:5.5em}
 
   <section id="songView" hidden>
     <div class="songhead">
-      <input type="text" id="title" aria-label="곡 제목">
+      <input type="text" id="title" aria-label="곡 제목" placeholder="곡 제목">
+      <input type="text" id="artist" class="artist" aria-label="가수" placeholder="가수">
       <button id="delSong">곡 삭제</button>
     </div>
     <p class="meta" id="songMeta"></p>
@@ -242,7 +245,7 @@ input[type=number]{width:5.5em}
     <h3>소절 <span class="meta" id="phCount"></span></h3>
     <details id="lyricsBox">
       <summary>가사 붙여넣기</summary>
-      <div class="row findrow"><a class="btn" id="sFindN" href="#"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 4a6 6 0 1 0 3.7 10.7l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>가사 찾기</a><a class="btn" id="sFindG" href="#">구글에서</a><span class="hint">새 탭에서 곡 제목으로 검색해요. 가사를 복사해 아래에 붙여넣으세요.</span></div>
+      <div class="row findrow"><a class="btn" id="sFindN" href="#"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 4a6 6 0 1 0 3.7 10.7l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>가사 찾기</a><a class="btn" id="sFindG" href="#">구글에서</a><span class="hint">새 탭에서 위의 가수와 곡 제목으로 검색해요. 가사를 복사해 아래에 붙여넣으세요.</span></div>
       <textarea id="lyrics" rows="7" placeholder="가사를 줄 단위로 붙여넣으세요. 예) 유튜브뮤직 PC 웹의 가사 탭에서 복사"></textarea>
       <div class="row" style="margin-top:8px"><button id="fitLyrics" class="primary">소절에 맞추기</button><span class="hint" style="margin:0">줄마다 글자 수를 원곡 음 개수와 비교해 붙여요. 틀린 곳은 아래에서 고치세요.</span></div>
     </details>
@@ -257,8 +260,8 @@ input[type=number]{width:5.5em}
     <div class="lyrsrc">
       <div class="row"><label for="fSong" class="meta">가사</label><select id="fSong"></select><button id="fLyrEdit" type="button">가사 넣기</button></div>
       <div id="fLyrEditor" class="ctl" hidden>
-        <input type="text" id="fLyrTitle" placeholder="노래 제목 (가수 이름도 쓰면 더 잘 찾아요)" aria-label="노래 제목">
-        <div class="row findrow"><a class="btn" id="fFindN" href="#"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 4a6 6 0 1 0 3.7 10.7l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>가사 찾기</a><a class="btn" id="fFindG" href="#">구글에서</a><span class="hint">새 탭에서 ‘제목 가사’로 검색해요. 가사를 복사해 아래에 붙여넣으세요.</span></div>
+        <div class="row pair"><input type="text" id="fLyrArtist" placeholder="가수" aria-label="가수"><input type="text" id="fLyrTitle" placeholder="노래 제목" aria-label="노래 제목"></div>
+        <div class="row findrow"><a class="btn" id="fFindN" href="#"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10 4a6 6 0 1 0 3.7 10.7l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>가사 찾기</a><a class="btn" id="fFindG" href="#">구글에서</a><span class="hint">새 탭에서 ‘가수 노래 제목 가사’로 검색해요. 가사를 복사해 아래에 붙여넣으세요.</span></div>
         <textarea id="fLyrics" rows="8" aria-label="가사" placeholder="가사를 줄 단위로 붙여넣으세요. 한 줄이 숨 한 번에 부르는 만큼이면 잘 따라가요. 예) 유튜브뮤직 PC 웹의 가사 탭에서 복사"></textarea>
         <div class="row"><button id="fLyrDone" class="primary" type="button">다 넣었어요</button><button id="fLyrDel" type="button">이 가사 삭제</button></div>
       </div>
@@ -321,6 +324,6 @@ input[type=number]{width:5.5em}
 </main>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="js/app.js"></script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#keyFree,#lyrics,#fLyrTitle,#fLyrics,#metroOn,#bpm,#clickSound,#patSel,#startNote,#patBpm,#ladder,#longTarget').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#keyFree,#lyrics,#artist,#fLyrArtist,#fLyrTitle,#fLyrics,#metroOn,#bpm,#clickSound,#patSel,#startNote,#patBpm,#ladder,#longTarget').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

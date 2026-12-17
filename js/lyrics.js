@@ -153,6 +153,18 @@ export function cleanTitle(t) {
     .replace(/_+/g, ' ').replace(/\s*[-–—|]\s*$/, '').replace(/\s+/g, ' ').trim();
   return s || raw.trim();
 }
+// "가수 제목" for the search; the title is required, and a singer already in the title is not repeated
+export function songQuery(artist, title) {
+  const t = cleanTitle(title), a = cleanTitle(artist);
+  if (!t) return '';
+  return a && !t.toLowerCase().includes(a.toLowerCase()) ? `${a} ${t}` : t;
+}
+// "아이유 - 밤편지 (Official MV)" → { artist: '아이유', title: '밤편지' }; no dash → the whole name is the title
+export function splitSongName(name) {
+  const base = cleanTitle(name);
+  const m = base.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  return m ? { artist: m[1].trim(), title: m[2].trim() } : { artist: '', title: base };
+}
 export function lyricsSearchUrl(title, site) {
   const q = encodeURIComponent(`${cleanTitle(title)} 가사`);
   return site === 'google' ? `https://www.google.com/search?q=${q}` : `https://search.naver.com/search.naver?query=${q}`;

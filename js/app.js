@@ -2,7 +2,7 @@ import { CATS, distributeLyrics } from './analysis.js';
 import { FRAME_SEC, noteName, resample } from './dsp.js';
 import { $, esc, mmss, ICON, toast, call, setProgress, audioCtx, stopPlay, playPCM, playTone, decodeFile, fileToMono, openMic, closeMic, capture, meterWidth, themeColors, bar } from './common.js';
 import { initPractice, leavePractice } from './practice.js';
-import { Prompter, bindLyricsSearch } from './lyrics.js';
+import { Prompter, bindLyricsSearch, songQuery, splitSongName } from './lyrics.js';
 
 {
 const MODEL_URL = new URL('../models/UVR_MDXNET_KARA.onnx', import.meta.url).href;
@@ -53,7 +53,7 @@ function saveSong(song, now) {
 function renderSongs() {
   $('drop').classList.toggle('compact', st.songs.length > 0);
   $('songList').innerHTML = st.songs.map((s) =>
-    `<button class="chip${st.song && st.song.id === s.id ? ' on' : ''}" data-id="${esc(s.id)}">${esc(s.title)}<small>${mmss(s.duration)} · 소절 ${s.ref.phrases.length}개</small></button>`).join('');
+    `<button class="chip${st.song && st.song.id === s.id ? ' on' : ''}" data-id="${esc(s.id)}">${esc(s.title)}<small>${s.artist ? `${esc(s.artist)} · ` : ''}${mmss(s.duration)} · 소절 ${s.ref.phrases.length}개</small></button>`).join('');
 }
 $('songList').addEventListener('click', (e) => {
   const b = e.target.closest('.chip');
@@ -97,7 +97,7 @@ async function prepareSong(file) {
     const vocal = new Int16Array(r.vocal.length);
     for (let i = 0; i < vocal.length; i++) vocal[i] = Math.max(-32768, Math.min(32767, Math.round(r.vocal[i] * 32767)));
     const song = {
-      id: 's' + Date.now(), title: file.name.replace(/\.[^.]+$/, ''), createdAt: Date.now(), duration: ab.duration,
+      id: 's' + Date.now(), ...splitSongName(file.name), createdAt: Date.now(), duration: ab.duration,
       ref: r.ref, vocal, lyrics: '', last: {}, history: [], range: [0, r.ref.phrases.length - 1],
     };
     if (!song.ref.phrases.length) throw new Error('노래 목소리를 찾지 못했어요. 보컬이 있는 원곡인지 확인해 주세요.');
@@ -133,6 +133,7 @@ function openSong(song) {
   if (!st.result || st.result.songId !== song.id) { st.result = null; $('result').hidden = true; }
   $('songView').hidden = false;
   $('title').value = song.title;
+  $('artist').value = song.artist || '';
   $('lyrics').value = song.lyrics || '';
   const P = song.ref.phrases;
   $('songMeta').textContent = `${mmss(song.duration)} · 소절 ${P.length}개 · 음 ${song.ref.notes.length}개${song.history.length ? ` · 연습 ${song.history.length}번, 최근 ${song.history[song.history.length - 1].total}점` : ''}`;
@@ -216,7 +217,8 @@ $('phraseList').addEventListener('input', (e) => {
 });
 $('phraseList').addEventListener('change', (e) => { if (e.target.classList.contains('lyr')) renderSelects(); });
 $('title').addEventListener('input', () => { if (!st.song) return; st.song.title = $('title').value || '제목 없음'; saveSong(st.song); renderSongs(); });
-bindLyricsSearch({ naver: $('sFindN'), google: $('sFindG') }, () => (st.song ? $('title').value : ''), () => { toast('위의 곡 제목을 먼저 적어 주세요.'); $('title').focus(); });
+$('artist').addEventListener('input', () => { if (!st.song) return; st.song.artist = $('artist').value.trim(); saveSong(st.song); renderSongs(); });
+bindLyricsSearch({ naver: $('sFindN'), google: $('sFindG') }, () => (st.song ? songQuery($('artist').value, $('title').value) : ''), () => { toast('위의 곡 제목을 먼저 적어 주세요.'); $('title').focus(); });
 $('lyrics').addEventListener('input', () => { if (!st.song) return; st.song.lyrics = $('lyrics').value; saveSong(st.song); refreshPrompt(); });
 $('fitLyrics').addEventListener('click', () => {
   if (!st.song) return;
