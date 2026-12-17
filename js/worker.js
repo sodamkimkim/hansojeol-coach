@@ -1,7 +1,10 @@
-// Heavy lifting off the main thread: vocal separation (ONNX Runtime Web) and analysis.
+// Heavy lifting off the main thread: vocal separation (ONNX Runtime Web), song scoring and no-original analyses.
 import { separateVocals, MDX } from './separate.js';
 import { resample } from './dsp.js';
 import { buildReference, analyzeTake, scoreTake } from './analysis.js';
+import { analyzeFree, analyzePattern, analyzeLongTone, analyzeSiren } from './solo.js';
+
+const SOLO = { free: analyzeFree, pattern: analyzePattern, long: analyzeLongTone, siren: analyzeSiren };
 
 let ort = null, session = null, ep = '';
 const post = (m, t) => self.postMessage(m, t || []);
@@ -82,6 +85,10 @@ self.onmessage = async (ev) => {
       if (!r) { post({ type: 'scored', id: m.id, error: '목소리가 거의 들리지 않았어요. 마이크 가까이에서 다시 불러 보세요.' }); return; }
       const { al, ev: ev2 } = r;
       post({ type: 'scored', id: m.id, take, al, ev: ev2, x }, [x.buffer]);
+    } else if (m.type === 'solo') {
+      const x = m.sr === 16000 ? m.x : resample(m.x, m.sr, 16000);
+      const rep = SOLO[m.kind](x, m.opts || {});
+      post({ type: 'solo', id: m.id, rep, x }, [x.buffer]);
     }
   } catch (e) {
     post({ type: 'error', id: m.id, message: String(e && e.message || e) });

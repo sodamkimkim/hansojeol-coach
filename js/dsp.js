@@ -210,13 +210,14 @@ export function analyzeVoice(x, opts = {}) {
   const sorted = Float32Array.from(rmsDb).sort();
   const p95 = sorted[Math.floor(sorted.length * 0.95)];
   const p10 = sorted[Math.floor(sorted.length * 0.10)];
-  const loud = Math.max(p95 - (opts.dynRange ?? 30), p10 + 8);
+  // p10 + 8 keeps the noise floor out; when there is hardly any silence (a held note) p10 is the voice itself
+  const loud = Math.max(p95 - (opts.dynRange ?? 30), Math.min(p10 + 8, p95 - 10));
   const midi = new Float32Array(nFrames);
   for (let i = 0; i < nFrames; i++) {
     const voiced = ap[i] < (opts.apThr ?? 0.25) && rmsDb[i] > loud && f0[i] >= fmin && f0[i] <= fmax;
     midi[i] = voiced ? hzToMidi(f0[i]) : NaN;
   }
-  cleanPitch(midi);
+  cleanPitch(midi, opts.globalOctave !== false);
   const hnr = new Float32Array(nFrames);
   for (let i = 0; i < nFrames; i++) {
     const a = Math.min(0.999, Math.max(0.001, ap[i]));
@@ -226,9 +227,10 @@ export function analyzeVoice(x, opts = {}) {
 }
 
 // remove tiny voiced islands, fix isolated octave jumps, light median smoothing
-function cleanPitch(m) {
+function cleanPitch(m, globalOctave = true) {
   const n = m.length;
-  // octave fix 1: frames far from the take's overall median (sub-harmonic / bleed errors)
+  // octave fix 1: frames far from the take's overall median (sub-harmonic / bleed errors).
+  // Off for wide glides (sirens), where real notes sit far from the median.
   const all = [];
   for (let i = 0; i < n; i++) if (!Number.isNaN(m[i])) all.push(m[i]);
   all.sort((a, b) => a - b);
@@ -236,7 +238,7 @@ function cleanPitch(m) {
   for (let i = 0; i < n; i++) {
     if (Number.isNaN(m[i])) continue;
     const dg = m[i] - G;
-    if (Math.abs(dg) > 14) m[i] -= 12 * Math.round(dg / 12);
+    if (globalOctave && Math.abs(dg) > 14) m[i] -= 12 * Math.round(dg / 12);
   }
   // octave fix 2: against the local median of voiced neighbours (+-0.5 s)
   const tmp = [];

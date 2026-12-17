@@ -1,43 +1,11 @@
 import { CATS, distributeLyrics } from './analysis.js';
-import { FRAME_SEC, midiToHz, noteName, resample } from './dsp.js';
+import { FRAME_SEC, noteName, resample } from './dsp.js';
+import { $, esc, mmss, ICON, toast, call, setProgress, audioCtx, stopPlay, playPCM, playTone, decodeFile, fileToMono, openMic, closeMic, capture, meterWidth, themeColors, bar } from './common.js';
+import { initPractice, leavePractice } from './practice.js';
 
 {
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const MODEL_URL = new URL('../models/UVR_MDXNET_KARA.onnx', import.meta.url).href;
-const ICON = {
-  play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
-  mic: '<svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z"/></svg>',
-  stop: '<svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>',
-};
-
-const st = { songs: [], song: null, vocal: null, result: null, rec: null, ctx: null, playing: null, busy: false, memOnly: false };
-
-// ---------------------------------------------------------------- toast
-let toastTimer = 0;
-function toast(msg, ms = 4500) {
-  const t = $('toast'); t.textContent = msg; t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
-}
-
-// ---------------------------------------------------------------- worker
-const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-let reqId = 0, onProgress = null;
-const pending = new Map();
-worker.onmessage = (e) => {
-  const m = e.data;
-  if (m.type === 'progress') { if (onProgress) onProgress(m); return; }
-  const p = pending.get(m.id);
-  if (!p) return;
-  pending.delete(m.id);
-  if (m.type === 'error') p.rej(new Error(m.message)); else p.res(m);
-};
-worker.onerror = (e) => { for (const p of pending.values()) p.rej(new Error(e.message || '작업 중 오류가 났어요')); pending.clear(); };
-function call(msg, transfer) {
-  const id = ++reqId;
-  return new Promise((res, rej) => { pending.set(id, { res, rej }); worker.postMessage({ ...msg, id }, transfer || []); });
-}
+const st = { songs: [], song: null, vocal: null, result: null, rec: null, busy: false, memOnly: false };
 
 // ---------------------------------------------------------------- storage (IndexedDB, falls back to memory)
 let dbp = null;
@@ -79,44 +47,6 @@ function saveSong(song, now) {
   saveTimer = setTimeout(go, 700);
 }
 
-// ---------------------------------------------------------------- audio helpers
-function audioCtx() {
-  if (!st.ctx) st.ctx = new (window.AudioContext || window.webkitAudioContext)();
-  if (st.ctx.state === 'suspended') st.ctx.resume();
-  return st.ctx;
-}
-function stopPlay() { if (st.playing) { try { st.playing.stop(); } catch (e) { /* already stopped */ } st.playing = null; } }
-function playPCM(f32, sr, t0, t1) {
-  stopPlay();
-  const ctx = audioCtx();
-  const a = Math.max(0, Math.floor(t0 * sr)), b = Math.min(f32.length, Math.ceil(t1 * sr));
-  if (b - a < 10) return;
-  const buf = ctx.createBuffer(1, b - a, sr);
-  buf.getChannelData(0).set(f32.subarray(a, b));
-  const src = ctx.createBufferSource();
-  src.buffer = buf; src.connect(ctx.destination); src.start();
-  st.playing = src;
-}
-function playTone(midi) {
-  stopPlay();
-  const ctx = audioCtx();
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = 'triangle'; o.frequency.value = midiToHz(midi);
-  const t = ctx.currentTime;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
-  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 1.45);
-  st.playing = o;
-}
-async function decodeFile(file) {
-  const buf = await file.arrayBuffer();
-  const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  const ctx = new C(2, 44100, 44100);
-  return await new Promise((res, rej) => {
-    const p = ctx.decodeAudioData(buf, res, rej);
-    if (p && p.then) p.then(res, rej);
-  });
-}
-
 // ---------------------------------------------------------------- song list + preparation
 function renderSongs() {
   $('drop').classList.toggle('compact', st.songs.length > 0);
@@ -150,7 +80,7 @@ async function prepareSong(file) {
     const L = ab.getChannelData(0).slice();
     const R = (ab.numberOfChannels > 1 ? ab.getChannelData(1) : ab.getChannelData(0)).slice();
     try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { lock = null; }
-    onProgress = (m) => {
+    setProgress((m) => {
       if (m.stage === 'model') {
         const mb = (m.loaded / 1048576).toFixed(1), tot = m.total ? (m.total / 1048576).toFixed(1) : '?';
         setPrep('분리 모델 받는 중', 2 + 12 * (m.total ? m.loaded / m.total : 0), `${mb} / ${tot} MB`);
@@ -160,7 +90,7 @@ async function prepareSong(file) {
         setPrep('가수 목소리 분리 중', 15 + 80 * (m.done / m.total),
           `${m.done} / ${m.total} 구간 · ${m.ep === 'webgpu' ? 'GPU 가속' : `CPU ${m.threads || 1}코어`} · 남은 시간 약 ${Math.max(1, Math.round(left / 60))}분 · 화면을 켜 두세요`);
       } else if (m.stage === 'analyze') setPrep('음정과 소절 나누는 중', 96, '');
-    };
+    });
     const r = await call({ type: 'separate', L, R, modelUrl: MODEL_URL }, [L.buffer, R.buffer]);
     const vocal = new Int16Array(r.vocal.length);
     for (let i = 0; i < vocal.length; i++) vocal[i] = Math.max(-32768, Math.min(32767, Math.round(r.vocal[i] * 32767)));
@@ -177,7 +107,7 @@ async function prepareSong(file) {
   } catch (e) {
     setPrep('분석하지 못했어요', 0, e.message);
   } finally {
-    onProgress = null; st.busy = false; $('drop').hidden = false;
+    setProgress(null); st.busy = false; $('drop').hidden = false;
     try { lock?.release(); } catch (e) { /* ignore */ }
   }
 }
@@ -305,65 +235,43 @@ $('refBtn').addEventListener('click', () => {
 async function startRec(rowBtn) {
   if (!st.song || st.rec) return;
   stopPlay();
-  const ctx = audioCtx();
+  audioCtx();
   let stream;
-  try {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error('no mic api');
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-  } catch (e) {
+  try { stream = await openMic(); } catch (e) {
     $('micNote').hidden = false;
     $('micNote').scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
-  const src = ctx.createMediaStreamSource(stream);
-  const proc = ctx.createScriptProcessor(4096, 1, 1);
-  const chunks = [];
-  const mute = ctx.createGain(); mute.gain.value = 0;
-  proc.onaudioprocess = (ev) => {
-    const d = ev.inputBuffer.getChannelData(0);
-    chunks.push(new Float32Array(d));
-    let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] * d[i];
-    const db = 10 * Math.log10(s / (d.length / 4) + 1e-10);
-    $('meter').style.width = `${Math.max(0, Math.min(100, (db + 60) * 1.8))}%`;
-  };
-  src.connect(proc); proc.connect(mute).connect(ctx.destination);
+  const cap = capture(stream, { onLevel: (db) => { $('meter').style.width = meterWidth(db); }, onAutoStop: () => stopRec() });
   const range = getRange();
-  st.rec = { stream, src, proc, mute, chunks, t0: performance.now(), range, sr: ctx.sampleRate, rowBtn };
+  st.rec = { stream, cap, t0: performance.now(), range, rowBtn };
   $('recBtn').classList.add('on'); $('recLabel').textContent = '멈추기';
   $('recBtn').setAttribute('aria-label', '녹음 멈추기');
   if (rowBtn) rowBtn.innerHTML = `${ICON.stop}멈추기`;
-  st.rec.timer = setInterval(() => {
-    const sec = (performance.now() - st.rec.t0) / 1000;
-    $('recTime').textContent = mmss(sec);
-    if (sec > 600) stopRec();
-  }, 250);
+  st.rec.timer = setInterval(() => { $('recTime').textContent = mmss((performance.now() - st.rec.t0) / 1000); }, 250);
 }
-function stopRec() {
+function stopRec(discard) {
   const r = st.rec;
   if (!r) return;
   st.rec = null;
   clearInterval(r.timer);
-  try { r.proc.disconnect(); r.src.disconnect(); r.mute.disconnect(); } catch (e) { /* ignore */ }
-  r.stream.getTracks().forEach((t) => t.stop());
+  const { x, sr } = r.cap.stop();
+  closeMic(r.stream);
   $('recBtn').classList.remove('on'); $('recLabel').textContent = '녹음';
   $('recBtn').setAttribute('aria-label', '녹음 시작');
   $('meter').style.width = '0';
   if (r.rowBtn) r.rowBtn.innerHTML = `${ICON.mic}부르기`;
-  const n = r.chunks.reduce((s, c) => s + c.length, 0);
-  if (n < r.sr * 0.8) { toast('녹음이 너무 짧아요.'); return; }
-  const x = new Float32Array(n);
-  let o = 0; for (const c of r.chunks) { x.set(c, o); o += c.length; }
-  scoreTake(x, r.sr, r.range);
+  if (discard) return;
+  if (x.length < sr * 0.8) { toast('녹음이 너무 짧아요.'); return; }
+  scoreTake(x, sr, r.range);
 }
 $('recBtn').addEventListener('click', () => { if (st.rec) stopRec(); else startRec(null); });
 $('takeFile').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f || !st.song) return;
   try {
-    const ab = await decodeFile(f);
-    const x = new Float32Array(ab.length);
-    for (let c = 0; c < ab.numberOfChannels; c++) { const d = ab.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] += d[i] / ab.numberOfChannels; }
-    scoreTake(x, ab.sampleRate, getRange());
+    const { x, sr } = await fileToMono(f);
+    scoreTake(x, sr, getRange());
   } catch (err) { toast('이 녹음 파일은 열 수 없어요. M4A, MP3, WAV로 올려 주세요.'); }
 });
 
@@ -393,7 +301,6 @@ async function scoreTake(x, sr, range) {
 }
 
 // ---------------------------------------------------------------- results
-function bar(v) { return `<div class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%"></i></div>`; }
 function renderResult() {
   const r = st.result;
   if (!r || !st.song || r.songId !== st.song.id) return;
@@ -430,11 +337,8 @@ $('cards').addEventListener('click', (e) => {
 
 function drawCharts() {
   // resolve theme variables (light-dark()) to concrete colours for the canvas
-  const probe = document.createElement('span');
-  document.body.appendChild(probe);
-  const col = (v, fb) => { probe.style.color = fb; probe.style.color = `var(${v})`; return getComputedStyle(probe).color || fb; };
-  const colInk = col('--ref', '#333'), colLine = col('--line', '#ddd'), colUser = col('--coral2', '#e5432a'), colMute = col('--mute', '#888');
-  probe.remove();
+  const tc = themeColors();
+  const colInk = tc.ink, colLine = tc.line, colUser = tc.user, colMute = tc.mute;
   const r = st.result, ref = st.song.ref, um = r.take.midi, off = r.al.off;
   // map ref frame -> user frames along the path
   const pairs = new Map();
@@ -496,8 +400,37 @@ function drawCharts() {
 let rz = 0;
 window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (st.result && !$('result').hidden) drawCharts(); }, 150); });
 
+// ---------------------------------------------------------------- tabs
+const MODES = ['song', 'free', 'drill'];
+function setMode(mode, focus) {
+  if (!MODES.includes(mode)) mode = 'song';
+  if (st.rec) stopRec(true);
+  stopPlay();
+  leavePractice();
+  for (const m of MODES) {
+    const tab = $(`tab-${m}`), panel = $(`mode-${m}`);
+    tab.setAttribute('aria-selected', String(m === mode));
+    tab.tabIndex = m === mode ? 0 : -1;
+    panel.hidden = m !== mode;
+  }
+  if (focus) $(`tab-${mode}`).focus();
+  if (mode !== 'song') initPractice(mode);
+  try { localStorage.setItem('hc-mode', mode); } catch (e) { /* ignore */ }
+  if (location.hash !== `#${mode}`) history.replaceState(null, '', `#${mode}`);
+}
+$('tabs').addEventListener('click', (e) => { const t = e.target.closest('[role=tab]'); if (t) setMode(t.id.slice(4)); });
+$('tabs').addEventListener('keydown', (e) => {
+  const i = MODES.findIndex((m) => $(`tab-${m}`).getAttribute('aria-selected') === 'true');
+  if (e.key === 'ArrowRight') { e.preventDefault(); setMode(MODES[(i + 1) % 3], true); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); setMode(MODES[(i + 2) % 3], true); }
+});
+window.addEventListener('hashchange', () => { const m = location.hash.slice(1); if (MODES.includes(m)) setMode(m); });
+
 // ---------------------------------------------------------------- boot
 (async () => {
+  let mode = location.hash.slice(1);
+  if (!MODES.includes(mode)) { try { mode = localStorage.getItem('hc-mode') || 'song'; } catch (e) { mode = 'song'; } }
+  setMode(mode);
   await loadSongs();
   renderSongs();
   if (st.songs.length) openSong(st.songs[0]);

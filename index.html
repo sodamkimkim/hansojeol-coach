@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>한소절 코치</title>
-<meta name="claude:search" content="원곡 MP3를 올리면 목소리를 분리해 기준 음정과 소절을 만들고, 무반주로 부른 노래를 소절마다 음정·리듬·박자·호흡·공명으로 채점해 주는 노래 연습 도구. 소절별 음정 그래프와 원곡·내 노래 비교 듣기, 가사 붙여넣기를 지원한다. 노래방 채점기, 보컬 트레이너, 음정 연습 앱과 비슷하다.">
+<meta name="claude:search" content="원곡 MP3를 올리면 목소리를 분리해 기준 음정과 소절을 만들고, 무반주로 부른 노래를 소절마다 음정·리듬·박자·호흡·공명으로 채점해 주는 노래 연습 도구. 원곡 없이 마이크만으로 부르는 무반주 연습(반음 칸 음정, 흔들림, 메트로놈 박자, 끝음 처짐), 앱이 정답 음을 들려주는 발성 연습(음계 따라 부르기, 스타카토, 롱톤, 사이렌 음역 재기)도 있다. 노래방 채점기, 보컬 트레이너, 발성 연습, 음정 연습 앱과 비슷하다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
@@ -29,11 +29,17 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex San
 h1,h2,.big,.score{font-family:"Black Han Sans","IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.05}
 .wrap{max-width:980px;margin:0 auto;padding:0 18px}
 .top{background:var(--coral);color:#fff}
-.top .wrap{padding-top:26px;padding-bottom:24px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:end}
+.top .head{padding-top:26px;padding-bottom:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:end}
 .top h1{font-size:46px;margin:0 0 8px}
 .top p{margin:0;max-width:60ch;font-size:16px;color:#fff3ee}
 .top svg{width:150px;height:auto;opacity:.95}
-@media(max-width:560px){.top svg{display:none}.top .wrap{grid-template-columns:1fr}.top h1{font-size:38px}}
+@media(max-width:560px){.top svg{display:none}.top .head{grid-template-columns:1fr}.top h1{font-size:38px}}
+.tabs{display:flex;gap:6px}
+.tabs [role=tab]{flex:1 1 0;justify-content:center;text-align:center;border-radius:14px 14px 0 0;background:color-mix(in srgb,#fff 17%,transparent);color:#fff;min-height:50px;padding:6px 8px;line-height:1.2;font-size:16px}
+.tabs [role=tab]:hover{filter:none;background:color-mix(in srgb,#fff 28%,transparent)}
+.tabs [role=tab][aria-selected=true]{background:var(--bg);color:var(--coral2)}
+.tabs [role=tab]:focus-visible{outline-offset:-4px}
+@media(max-width:420px){.tabs [role=tab]{font-size:14px;padding:6px 4px}}
 section{padding:22px 0;border-bottom:1px solid var(--line)}
 h2{font-size:28px;margin:0 0 12px}
 h3{font-size:18px;margin:18px 0 8px}
@@ -44,7 +50,7 @@ button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible,
 button.primary{background:var(--coral);color:#fff}
 button[disabled]{opacity:.5;cursor:default}
 button svg{width:16px;height:16px;fill:currentColor;flex:none}
-input[type=text],select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:44px}
+input[type=text],input[type=number],select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-height:44px}
 textarea{width:100%;resize:vertical}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .chip{background:var(--soft);border-radius:14px;padding:10px 14px;min-height:44px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:0;font-weight:600}
@@ -69,6 +75,7 @@ textarea{width:100%;resize:vertical}
 .recbtn{width:88px;height:88px;border-radius:50%;background:var(--coral);color:#fff;font-size:15px;flex-direction:column;justify-content:center;padding:0;gap:2px;box-shadow:0 6px 18px color-mix(in srgb,var(--coral) 35%,transparent)}
 .recbtn svg{width:26px;height:26px}
 .recbtn.on{background:var(--ink);color:var(--bg);animation:pulse 1.2s infinite}
+.recbtn.listen{background:var(--sun);color:#201915;box-shadow:0 6px 18px color-mix(in srgb,var(--sun) 45%,transparent)}
 @keyframes pulse{50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--coral) 25%,transparent)}}
 @media(prefers-reduced-motion:reduce){.recbtn.on{animation:none}.bar i{transition:none}}
 .ctl{display:flex;flex-direction:column;gap:10px}
@@ -121,21 +128,44 @@ ol.phrases{list-style:none;padding:0;margin:0}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;max-width:min(92vw,520px);font-size:15px;z-index:9;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 footer{color:var(--mute);font-size:13px;padding:22px 0 40px}
 footer p{margin:4px 0}
+input[type=number]{width:5.5em}
+.field{display:flex;gap:8px;align-items:center;flex:1 1 160px}.field select{flex:1 1 auto}
+.status{margin:0;font-weight:700;color:var(--coral2)}.status:empty{display:none}
+.howto{margin:4px 0 0;font-size:15px;max-width:70ch}
+.beat{width:16px;height:16px;border-radius:50%;background:var(--track);flex:none;display:inline-block;transition:background .05s}
+.beat.hit{background:var(--coral)}.beat.hit.acc{background:var(--sun);box-shadow:0 0 0 3px color-mix(in srgb,var(--sun) 40%,transparent)}
+.cats.wide .cat{grid-template-columns:4.6em minmax(0,1fr) 2.2em}
+.fb.wide li{grid-template-columns:4.6em minmax(0,1fr)}
+.notechips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.nc{font-size:13px;font-weight:600;padding:3px 8px;border-radius:8px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.nc.low,.nc.high{background:color-mix(in srgb,var(--coral) 18%,transparent);color:var(--coral2)}
+.nc.miss{background:none;border:1px dashed var(--mute);color:var(--mute)}
+.rounds{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px}
+.rd{background:var(--soft);border-radius:10px;padding:4px 10px;font-size:14px}
+.rh{margin-top:22px}.rh .meta{font-family:"IBM Plex Sans KR",sans-serif;font-size:15px;margin-left:6px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="wrap">
+  <div class="wrap head">
     <div>
       <h1>한소절 코치</h1>
-      <p>원곡 파일에서 가수 목소리를 뽑아 기준을 만들고, 무반주로 부르면 소절마다 음정·리듬·박자·호흡·공명을 짚어 줘요.</p>
+      <p>원곡과 비교해 소절마다 짚어 주거나, 원곡 없이 마이크만으로 음정·박자·호흡·공명을 봐 줘요.</p>
     </div>
     <svg viewBox="0 0 160 90" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M6 60h26M40 44h22M70 52h18M96 30h28M132 40h22" opacity=".45"/><path d="M6 62c10 0 18-2 26-2s10-15 16-16 12 0 14 1 6 8 9 8 12 1 16-1 6-21 10-22 26 0 28 1 6 8 10 9 18 0 22 0" stroke="#ffc93c" stroke-width="4"/></g></svg>
+  </div>
+  <div class="wrap">
+    <div class="tabs" id="tabs" role="tablist" aria-label="연습 방식">
+      <button role="tab" id="tab-song" aria-controls="mode-song" aria-selected="true">원곡과 비교</button>
+      <button role="tab" id="tab-free" aria-controls="mode-free" aria-selected="false" tabindex="-1">무반주 연습</button>
+      <button role="tab" id="tab-drill" aria-controls="mode-drill" aria-selected="false" tabindex="-1">발성·샘플 연습</button>
+    </div>
   </div>
 </header>
 
 <main class="wrap">
+<div id="mode-song" role="tabpanel" aria-labelledby="tab-song">
   <section id="songSec">
     <h2>곡</h2>
     <div id="songList" class="chips"></div>
@@ -200,14 +230,69 @@ footer p{margin:4px 0}
     </details>
     <ol class="phrases" id="phraseList"></ol>
   </section>
+</div>
+
+<div id="mode-free" role="tabpanel" aria-labelledby="tab-free" hidden>
+  <section>
+    <h2>무반주 연습</h2>
+    <p class="howto">아무 노래나 반주 없이 불러 보세요. 원곡 없이 내 목소리만 듣고 소절마다 음정·안정감·호흡·공명을 짚어 줘요. 메트로놈을 켜고 부르면 박자도 봐요.</p>
+    <div class="practice">
+      <button class="recbtn" id="fRec" aria-label="녹음 시작"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z"/></svg><span id="fRecLabel">녹음</span></button>
+      <div class="ctl">
+        <p class="status" id="fStatus" aria-live="polite"></p>
+        <label class="check"><input type="checkbox" id="metroOn"> 메트로놈 켜고 부르기 (박자 채점)</label>
+        <div id="metroBox" class="ctl" hidden>
+          <div class="row"><label for="bpm" class="meta">빠르기 BPM</label><input type="number" id="bpm" min="40" max="220" step="1" value="90" inputmode="numeric"><button id="tapBtn" type="button">탭해서 맞추기</button><span class="beat" id="fBeat" aria-hidden="true"></span></div>
+          <label class="check"><input type="checkbox" id="clickSound" checked> 클릭 소리 내기 (이어폰을 끼면 녹음에 안 섞여요)</label>
+        </div>
+        <div class="row"><div class="meter"><i id="fMeter"></i></div><span class="meta" id="fTime">0:00</span></div>
+        <div class="row"><span class="btn filebtn"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M5 20h14v-2H5zm7-16-5 5h3v6h4V9h3z"/></svg>녹음 파일 올리기<input type="file" id="fFile" accept="audio/*,.m4a,.mp3,.wav,.aac,.webm,.ogg"></span></div>
+        <p class="warn micblock" hidden></p>
+      </div>
+    </div>
+    <div id="fRes" hidden></div>
+  </section>
+</div>
+
+<div id="mode-drill" role="tabpanel" aria-labelledby="tab-drill" hidden>
+  <section>
+    <h2>발성·샘플 연습</h2>
+    <p class="howto">앱이 정답 음을 먼저 들려줘요. 듣고 따라 부르면 음정과 박자를 정확하게 채점해요.</p>
+    <div class="chips" id="drills" style="margin-top:14px">
+      <button class="chip on" data-d="scale" aria-pressed="true">음계 따라 부르기<small>도레미·아르페지오·옥타브</small></button>
+      <button class="chip" data-d="stacc" aria-pressed="false">스타카토<small>짧게 끊어 정확히</small></button>
+      <button class="chip" data-d="long" aria-pressed="false">롱톤<small>한 음 길게, 호흡</small></button>
+      <button class="chip" data-d="siren" aria-pressed="false">사이렌<small>미끄러지며 음역 재기</small></button>
+    </div>
+    <p class="howto" id="dHow"></p>
+    <div class="practice">
+      <button class="recbtn" id="dRec" aria-label="연습 시작"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z"/></svg><span id="dRecLabel">시작</span></button>
+      <div class="ctl">
+        <p class="status" id="dStatus" aria-live="polite"></p>
+        <div class="row" data-show="scale stacc"><label for="patSel" class="meta">패턴</label><select id="patSel"></select></div>
+        <div class="row" data-show="scale stacc"><span class="field"><label for="startNote" class="meta">시작 음</label><select id="startNote"></select></span><span class="field"><label for="patBpm" class="meta">빠르기</label><select id="patBpm"><option value="60">느리게</option><option value="80" selected>보통</option><option value="100">빠르게</option><option value="120">아주 빠르게</option></select></span></div>
+        <div class="row" data-show="long"><label for="longTarget" class="meta">목표 음</label><select id="longTarget"></select></div>
+        <div class="row"><button id="dListen" type="button">들어 보기</button><span class="beat" id="dBeat" aria-hidden="true"></span></div>
+        <label class="check" data-show="scale stacc"><input type="checkbox" id="ladder"> 끝나면 반음 올려서 계속하기 (발성 루틴)</label>
+        <div class="row"><div class="meter"><i id="dMeter"></i></div><span class="meta" id="dTime">0:00</span></div>
+        <p class="hint" id="dBest" hidden></p>
+        <div class="row"><span class="btn filebtn"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M5 20h14v-2H5zm7-16-5 5h3v6h4V9h3z"/></svg>녹음 파일 올리기<input type="file" id="dFile" accept="audio/*,.m4a,.mp3,.wav,.aac,.webm,.ogg"></span></div>
+        <p class="warn micblock" hidden></p>
+      </div>
+    </div>
+    <div class="rounds" id="rounds" hidden></div>
+    <div id="dRes" hidden></div>
+  </section>
+</div>
 
   <footer>
     <p>원곡 파일과 녹음은 외부로 보내지 않아요. 분리·분석은 이 브라우저 안에서 하고, 결과는 이 기기에만 저장돼요.</p>
+    <p>무반주·발성 연습은 원곡 없이 내 목소리만 분석해요. 공명 점수는 마이크와 방 울림 영향이 커서 참고로만 보세요.</p>
     <p>목소리 분리: Ultimate Vocal Remover의 MDX-Net KARA 모델 · ONNX Runtime Web.</p>
   </footer>
 </main>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="js/app.js"></script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#keyFree,#lyrics').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#keyFree,#lyrics,#metroOn,#bpm,#clickSound,#patSel,#startNote,#patBpm,#ladder,#longTarget').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

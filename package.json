@@ -2,10 +2,11 @@
   "type": "module",
   "name": "hansojeol-coach",
   "version": "1.0.0",
-  "description": "무반주 노래를 소절마다 채점하는 브라우저 앱",
+  "description": "무반주 노래를 소절마다 채점하고, 원곡 없이 무반주·발성 연습도 채점하는 브라우저 앱",
   "scripts": {
     "serve": "python3 -m http.server 8765",
-    "test:lyrics": "node test/lyrics-test.mjs"
+    "test:lyrics": "node test/lyrics-test.mjs",
+    "test:solo": "node test/solo-test.mjs"
   },
   "keywords": [],
   "author": "",

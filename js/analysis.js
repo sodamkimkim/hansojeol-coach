@@ -19,7 +19,7 @@ export function analyzeTake(x16k) {
   return { n: a.n, midi: a.midi, rmsDb: a.rmsDb, spr: a.spr, hnr: a.hnr };
 }
 
-function segmentNotes(midi) {
+export function segmentNotes(midi) {
   const n = midi.length, raw = [];
   let s = -1, vals = [], dev = 0, devStart = -1;
   const close = (a, b) => { if (b > a) raw.push({ s: a, e: b }); };
@@ -54,7 +54,7 @@ function segmentNotes(midi) {
   return notes;
 }
 
-function segmentPhrases(midi, notes) {
+export function segmentPhrases(midi, notes) {
   const n = midi.length;
   let segs = [];
   let i = 0;
