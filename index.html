@@ -76,6 +76,23 @@ textarea{width:100%;resize:vertical}
 .drop.compact{padding:10px 16px;flex-direction:row;align-items:center;border-width:1.5px}
 .drop.compact b{font-size:16px}.drop.compact b::before{content:"+ "}.drop.compact span{display:none}
 .drop.over{background:color-mix(in srgb,var(--coral) 16%,transparent)}
+.addrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button.drop{font:inherit;font-weight:400;text-align:left;align-items:flex-start;min-height:0;color:var(--ink);justify-content:flex-start}
+.drop.compact{align-items:center}
+@media(max-width:560px){.addrow{grid-template-columns:1fr}}
+.listen{margin-top:14px;padding:16px 18px;border-radius:18px;background:var(--soft)}
+.listen h3{margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.listen .chip{background:var(--bg)}.listen .chip.on{background:var(--ink)}
+.listen .steps{margin:12px 0 6px;padding-left:22px;line-height:1.6}.listen .steps li{margin:4px 0}
+.listen > div > .row{margin-top:12px}
+.livedot{width:12px;height:12px;border-radius:50%;background:var(--coral);animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.livedot{animation:none}}
+.wave{display:block;width:100%;height:70px;margin:8px 0;border-radius:10px;background:var(--bg)}
+.trimwave{height:96px;touch-action:none;cursor:ew-resize}
+.trimrow{display:grid;grid-template-columns:2.4em 1fr 4.6em auto;gap:10px;align-items:center;margin:6px 0}
+.trimrow input[type=range]{width:100%;accent-color:var(--coral);min-height:44px}
+.trimrow .meta{min-width:52px;text-align:right;font-variant-numeric:tabular-nums}
 .prep{margin-top:14px}
 .bar{height:10px;border-radius:99px;background:var(--track);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--coral);border-radius:inherit;transition:width .3s}
@@ -209,11 +226,56 @@ input[type=number]{width:5.5em}
   <section id="songSec">
     <h2>곡</h2>
     <div id="songList" class="chips"></div>
-    <label class="drop" id="drop">
-      <input type="file" id="mp3" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg">
-      <b>원곡 파일 올리기</b>
-      <span>MP3·M4A·WAV. 처음 한 번만 가수 목소리를 분리해서 이 기기에 저장해요. PC면 3분 곡에 1~3분쯤, 휴대폰은 더 걸려요.</span>
-    </label>
+    <div class="addrow" id="addRow">
+      <label class="drop" id="drop">
+        <input type="file" id="mp3" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg">
+        <b>원곡 파일 올리기</b>
+        <span>MP3·M4A·WAV. 처음 한 번만 가수 목소리를 분리해서 이 기기에 저장해요. PC면 3분 곡에 1~3분쯤, 휴대폰은 더 걸려요.</span>
+      </label>
+      <button class="drop" id="micReg" type="button">
+        <b>마이크로 원곡 듣기</b>
+        <span>파일이 없을 때: 유튜브뮤직 같은 앱으로 노래를 틀면 마이크로 듣고 등록해요. 파일보다 조금 덜 정확해요.</span>
+      </button>
+    </div>
+    <div class="listen" id="listenBox" role="region" aria-label="마이크로 원곡 듣기" hidden>
+      <div id="lsSetup">
+        <h3>마이크로 원곡 듣기</h3>
+        <div class="row pair">
+          <input type="text" id="lsTitle" aria-label="곡 제목" placeholder="곡 제목 (선택)">
+          <input type="text" id="lsArtist" aria-label="가수" placeholder="가수">
+        </div>
+        <ol class="steps">
+          <li>음악 앱에서 부를 노래를 찾아 두세요. <b>한 곡 반복</b>을 켜 두면 다음 곡이 섞이지 않아요.</li>
+          <li><b>듣기 시작</b>을 누른 뒤 노래를 처음부터 트세요. 휴대폰 하나로 할 때는 알림창의 재생 버튼으로 틀면 이 화면을 떠나지 않아도 돼요.</li>
+          <li>노래가 끝나면 <b>멈추기</b>. 섞인 다른 소리는 다음 단계에서 잘라 낼 수 있어요.</li>
+        </ol>
+        <p class="hint">PC나 블루투스 스피커로 틀고 휴대폰을 스피커 가까이, 울림이 적은 방에 두면 가장 정확해요.</p>
+        <div class="row"><button class="primary" id="lsStart">듣기 시작</button><button id="lsCancel">취소</button></div>
+      </div>
+      <div id="lsLive" hidden>
+        <h3><span class="livedot" aria-hidden="true"></span>듣는 중 <span class="meta" id="lsTime">0:00</span></h3>
+        <canvas id="lsWave" class="wave" aria-hidden="true"></canvas>
+        <div class="row"><div class="meter"><i id="lsMeter"></i></div></div>
+        <p class="hint" id="lsHint" aria-live="polite">노래가 끝나면 멈추기를 누르세요. 최대 10분까지 들어요.</p>
+        <div class="row"><button class="primary" id="lsStop">멈추기</button><button id="lsDrop">버리기</button></div>
+      </div>
+      <div id="lsTrim" hidden>
+        <h3>노래 부분 고르기</h3>
+        <p class="hint" id="lsInfo"></p>
+        <div class="chips" id="lsSegs"></div>
+        <canvas id="lsTrimWave" class="wave trimwave" aria-hidden="true"></canvas>
+        <div class="trimrow">
+          <label for="lsA">시작</label><input type="range" id="lsA" min="0" step="0.1"><span class="meta" id="lsAT">0:00</span>
+          <button id="lsPlayA" aria-label="시작 부분 듣기">▶ 듣기</button>
+        </div>
+        <div class="trimrow">
+          <label for="lsB">끝</label><input type="range" id="lsB" min="0" step="0.1"><span class="meta" id="lsBT">0:00</span>
+          <button id="lsPlayB" aria-label="끝 부분 듣기">▶ 듣기</button>
+        </div>
+        <div class="row"><button class="primary" id="lsUse">이 구간으로 등록</button><button id="lsAgain">다시 듣기</button><button id="lsCancel2">취소</button></div>
+        <p class="hint">등록하면 가수 목소리만 분리해서 저장하고, 녹음한 소리는 버려요.</p>
+      </div>
+    </div>
     <div id="prep" class="prep" hidden>
       <b id="prepTitle">준비 중</b>
       <div class="bar"><i id="prepBar"></i></div>

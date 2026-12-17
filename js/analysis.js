@@ -312,7 +312,9 @@ export function evaluate(ref, take, al, phraseIds) {
     if (present.length) {
       if (Math.abs(bias) >= 25) fb.pitch.push(`전체적으로 ${Math.round(Math.abs(bias))}센트 ${bias < 0 ? '낮게' : '높게'} 불렀어요.`);
       const b0 = Math.abs(bias) >= 25 ? bias : 0;
-      const cand = present.filter((r) => r.nt.stable && r.nt.e - r.nt.s >= 10);
+      // a reference recorded through a speaker (마이크로 원곡 듣기) gets short notes wrong more often: only call out longer ones
+      const minLen = ref.src === 'mic' ? 15 : 10;
+      const cand = present.filter((r) => r.nt.stable && r.nt.e - r.nt.s >= minLen);
       const worst = cand.length ? cand.reduce((w, r) => (Math.abs(r.err - b0) > Math.abs(w.err - b0) ? r : w), cand[0]) : null;
       const rel = worst ? worst.err - b0 : 0;
       if (worst && Math.abs(worst.err) >= 40 && Math.abs(rel) >= 30) {

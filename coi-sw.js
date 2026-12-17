@@ -10,7 +10,7 @@ const BIG = 'hc-big-v1';
 const FONTS = 'hc-fonts-v1';
 const KEEP = [SHELL, BIG, FONTS];
 const PRECACHE = ['./', 'manifest.webmanifest', 'js/app.js', 'js/common.js', 'js/practice.js', 'js/lyrics.js', 'js/analysis.js',
-  'js/dsp.js', 'js/solo.js', 'js/worker.js', 'js/separate.js', 'js/install.js', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+  'js/dsp.js', 'js/solo.js', 'js/worker.js', 'js/separate.js', 'js/install.js', 'js/listen.js', 'js/micreg.js', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
