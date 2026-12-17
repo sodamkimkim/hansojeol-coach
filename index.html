@@ -26,6 +26,8 @@ if ('serviceWorker' in navigator && self.isSecureContext) {
     if (!tried) location.reload();
   }).catch(() => {});
 }
+// Chrome can offer installation before the app's modules have loaded: keep the offer for js/install.js
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); self.__installPrompt = e; });
 </script>
 <style>
 :root{color-scheme:light dark;

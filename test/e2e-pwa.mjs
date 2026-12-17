@@ -28,6 +28,8 @@ await page.evaluate(() => {
   e.userChoice = Promise.resolve({ outcome: 'accepted' });
   window.dispatchEvent(e);
 });
+// the offer may come before the app's modules have run: the bar must still show once they do
+await page.waitForSelector('#installBtn', { state: 'visible', timeout: 15000 }).catch(() => {});
 console.log('chrome bar:', await page.isVisible('#installBar'), '| button:', await page.isVisible('#installBtn'), '|', await page.textContent('#installMsg'));
 await page.screenshot({ path: `${outDir}/pwa-bar.png` });
 await page.click('#installBtn');

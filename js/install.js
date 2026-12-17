@@ -24,11 +24,14 @@ export function initInstall() {
     return;
   }
   let deferred = null;
-  window.addEventListener('beforeinstallprompt', (e) => {
+  const offer = (e) => {
     e.preventDefault();
     deferred = e;
     show('홈 화면에 설치하면 앱처럼 바로 열리고, 인터넷이 없어도 연습할 수 있어요.', true);
-  });
+  };
+  window.addEventListener('beforeinstallprompt', offer);
+  // an offer that came before this module ran (index.html keeps it)
+  if (self.__installPrompt) { offer(self.__installPrompt); self.__installPrompt = null; }
   window.addEventListener('appinstalled', () => { deferred = null; hide(); toast('설치했어요! 홈 화면의 한소절 코치로 열면 돼요.'); });
   $('installBtn').addEventListener('click', async () => {
     if (!deferred) return;
