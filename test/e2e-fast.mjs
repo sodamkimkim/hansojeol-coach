@@ -9,14 +9,15 @@ await ctx.grantPermissions(['microphone']);
 const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error') console.log('[console]', m.text().slice(0, 300)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto('http://127.0.0.1:8765/'); await page.waitForTimeout(2500); console.log('isolated:', await page.evaluate(() => self.crossOriginIsolated));
-await page.evaluate(async () => {
-  const j = await (await fetch('test/fixture/song.json')).json();
+await page.goto(process.env.APP_URL || 'http://127.0.0.1:8765/'); await page.waitForTimeout(2500); console.log('isolated:', await page.evaluate(() => self.crossOriginIsolated));
+const fixture = fs.readFileSync(new URL('./fixture/song.json', import.meta.url), 'utf8');
+await page.evaluate(async (txt) => {
+  const j = JSON.parse(txt);
   const dec = (b64, T) => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
   for (const k of ['midi', 'rmsDb', 'spr', 'hnr']) j.ref[k] = dec(j.ref[k], Float32Array);
   j.vocal = dec(j.vocal, Int16Array);
   await new Promise((res, rej) => { const r = indexedDB.open('hansojeol-coach', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' }); r.onsuccess = () => { const t = r.result.transaction('songs', 'readwrite'); t.objectStore('songs').put(j); t.oncomplete = res; t.onerror = rej; }; r.onerror = rej; });
-});
+}, fixture);
 await page.reload();
 await page.waitForSelector('#songView:not([hidden])');
 if (lyricsFile) {

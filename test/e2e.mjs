@@ -8,7 +8,7 @@ await ctx.grantPermissions(['microphone']);
 const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('[console]', m.type(), m.text().slice(0, 300)); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto('http://127.0.0.1:8765/'); await page.waitForTimeout(2500); console.log('isolated:', await page.evaluate(() => self.crossOriginIsolated));
+await page.goto(process.env.APP_URL || 'http://127.0.0.1:8765/'); await page.waitForTimeout(2500); console.log('isolated:', await page.evaluate(() => self.crossOriginIsolated));
 await page.setInputFiles('#mp3', song);
 const t0 = Date.now();
 let last = '';

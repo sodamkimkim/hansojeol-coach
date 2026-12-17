@@ -315,7 +315,11 @@ export function evaluate(ref, take, al, phraseIds) {
       const cand = present.filter((r) => r.nt.stable && r.nt.e - r.nt.s >= 10);
       const worst = cand.length ? cand.reduce((w, r) => (Math.abs(r.err - b0) > Math.abs(w.err - b0) ? r : w), cand[0]) : null;
       const rel = worst ? worst.err - b0 : 0;
-      if (worst && Math.abs(worst.err) >= 40 && Math.abs(rel) >= 30) fb.pitch.push(`${label(worst.k)} ${noteName(worst.nt.midi + off)}이(가) ${Math.round(Math.abs(worst.err))}센트 ${worst.err < 0 ? '낮아요' : '높아요'}.`);
+      if (worst && Math.abs(worst.err) >= 40 && Math.abs(rel) >= 30) {
+        fb.pitch.push(`${label(worst.k)} ${noteName(worst.nt.midi + off)}이(가) ${Math.round(Math.abs(worst.err))}센트 ${worst.err < 0 ? '낮아요' : '높아요'}.`);
+        // one clearly wrong note must show in the score too, not only in the text
+        sPitch = Math.min(sPitch, clamp(100 - 0.5 * (Math.abs(rel) - 15)));
+      }
       if (!fb.pitch.length) fb.pitch.push(mae < 25 ? '음정이 정확해요.' : '음정이 대체로 맞아요.');
     }
     if (missing.length) fb.pitch.push(`${missing.length}개 음이 거의 안 들렸어요.`);
